@@ -4867,8 +4867,16 @@ function openStats(initialSection){
               <th style="padding:8px;border:1px solid #2a3040;color:#3ddc97">IMPORTE</th>
               <th style="padding:8px;border:1px solid #2a3040;color:#f5b301">TASAS</th>
             </tr></thead>
-            <tbody>${dailyTableRows}</tbody>
+            <tbody id="trafDailyRows" data-testid="traf-daily-rows" style="display:${dailyRows.length ? 'none' : ''}">${dailyTableRows}</tbody>
+            <tfoot><tr style="background:#1f2530" data-testid="traf-month-totals">
+              <td style="padding:8px 10px;border:1px solid #2a3040;font-weight:700;color:#e2e8f0">TOTAL ${MESOS[monthSel-1]}</td>
+              <td style="padding:8px 10px;border:1px solid #2a3040;text-align:center;font-weight:800;color:#7ec8ff;font-size:14px">${agg.count || 0}</td>
+              ${CATS.map(c => `<td style="padding:8px;border:1px solid #2a3040;text-align:center;font-weight:700;color:${COLORS[c]}">${agg.byCat[c] || ''}</td>`).join('')}
+              <td style="padding:8px 10px;border:1px solid #2a3040;text-align:right;font-weight:700;color:#3ddc97">${agg.importe ? _fmtEur(agg.importe) : ''}</td>
+              <td style="padding:8px 10px;border:1px solid #2a3040;text-align:right;font-weight:700;color:#f5b301">${agg.tasas ? _fmtEur(agg.tasas) : ''}</td>
+            </tr></tfoot>
           </table>
+          ${dailyRows.length ? `<button type="button" data-testid="traf-daily-toggle" onclick="(function(b){var t=document.getElementById('trafDailyRows');if(!t)return;var o=t.style.display==='none';t.style.display=o?'':'none';b.innerHTML=(o?'▴ Ocultar día a día':'▾ Ver día a día (${dailyRows.length} día${dailyRows.length===1?'':'s'})');})(this)" style="align-self:flex-start;margin-top:-6px;background:transparent;border:1px solid #334155;color:#7ec8ff;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:600;cursor:pointer">▾ Ver día a día (${dailyRows.length} día${dailyRows.length===1?'':'s'})</button>` : ''}
           ${monthDetailBlock}
           ${licenseBlockM}
         </div>`;
