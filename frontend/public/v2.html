@@ -7720,17 +7720,8 @@ window._getTariffRules = function(){
   //   centro del owner (Canje 66,50€) para no romper la detección existente.
   //   Palabras SIN acentos → matchean castellano+catalán a la vez.
   //   Otros centros pueden borrarla y añadir las suyas.
-  const seed = [{
-    id: 'canje-default',
-    tipos: ['Expedicion','Obtencion'],
-    grupos: ['Conduccion'],
-    importeExacto: 66.50,
-    importeMin: null, importeMax: null,
-    resultado: 'Canje',
-    notes: 'Regla por defecto · edítala o bórrala si tu centro cobra distinto.',
-  }];
-  try{ localStorage.setItem('caja.tarifas.rules.v1', JSON.stringify(seed)); }catch(_){}
-  return seed;
+  // Sin reglas configuradas → cada centro crea las suyas (nada fijo en el código).
+  return [];
 };
 window._saveTariffRules = function(rules){
   try{
@@ -7822,13 +7813,6 @@ window._effectiveTipo = function(e){
   // 🔄 PRIORIDAD 2 (fallback histórico): Canje 66,50€ Conducción · se conserva
   //   por compatibilidad si el usuario borra TODAS sus reglas y no tiene ninguna
   //   custom. Si ha configurado reglas propias, esta línea nunca actúa.
-  const tipoNorm = (e.tipo||'').toString().toLowerCase();
-  const grupoNorm = (e.grupo||'').toString().toLowerCase();
-  const imp = +e.importe || 0;
-  const isExped = tipoNorm.startsWith('exped') || tipoNorm.startsWith('obten');
-  const isConduc = /conduc/.test(grupoNorm);
-  const is66_50 = Math.abs(imp - 66.5) < 0.005;
-  if(isExped && isConduc && is66_50) return 'Canje';
   return e.tipo;
 };
 // Normalitza el "grupo" fusionant sinònims i variacions (S.P/S. privada/Seguridad Privada →
@@ -7844,14 +7828,16 @@ window._canonGrupo = function(raw){
     .replace(/\s+/g,' ')
     .trim();
   // Ordre: patrons més específics primer
+  if(/\banimals?\s*peril/.test(lc)) return 'Animales peligrosos';
   if(/\banim(al(es)?)?\b.*\bp(eli|eligros(o|os))?\b|\banim(al(es)?)?\s*(p(eli|eligros(o|os))?)?\b|^a p$|^a peligrosos$|^a peli$/.test(lc)) return 'Animales peligrosos';
   if(/\bmarina\b|\bnautic[ao]\b|\bnautic\b/.test(lc)) return 'Marina';
+  if(/\bseguretat\b/.test(lc)) return 'Seguridad';
   if(/\bseg(uridad)?\s*(priv(ada)?)?\b|\bs\s*p(rivad[ao])?\b|^sp$/.test(lc)) return 'Seguridad';
   if(/\bconduc(cion|cio|ci[oó]n|ir)?\b|\bcond\b/.test(lc)) return 'Conducción';
   if(/\bciclomot(or)?\b|\bciclo\b/.test(lc)) return 'Ciclomotor';
-  if(/\barm[ao]s?\b/.test(lc)) return 'Armas';
-  if(/\bgru?as?\b/.test(lc)) return 'Grúas';
-  if(/\bdeport(es|iv[ao])?\b/.test(lc)) return 'Deportes';
+  if(/\barm[aoe]s?\b/.test(lc)) return 'Armas';
+  if(/\bgru?as?\b|\bgrues\b/.test(lc)) return 'Grúas';
+  if(/\bdeport(es|iv[ao])?\b|\besports?\b/.test(lc)) return 'Deportes';
   if(/\bbtp\b/.test(lc)) return 'BTP';
   if(/\brecupera(cion|cio|ci[oó]n)?\b/.test(lc)) return 'Recuperación';
   if(/\botros?\b/.test(lc)) return 'Otro';
