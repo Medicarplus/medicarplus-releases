@@ -59,3 +59,4 @@ Full-stack POS and management application for medical driver-license centers.
 5. Estadísticas Tráfico abre en vista mensual del mes actual; Informe anual abre en mes actual (fix título PDF mes off-by-one).
 - Overrides manuales de tabla Tráfico ahora usan clave 'G:<tipo>' (los antiguos por tipo separado se ignoran).
 - Pendiente: publicar release v2.3.5 (package.json ya en 2.3.5).
+- Dic 2026: Informe anual muestra etiquetas de reglas (🏷️ Canje, Marina +70) dentro de su tipo: línea 'incluye' en Facturación por categoría y en celdas de 'Desglose por grupo y tipo' (gc.labels).

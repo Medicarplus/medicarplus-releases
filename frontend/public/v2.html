@@ -10434,6 +10434,17 @@ function _buildAnnualReport(year, monthFilterIdx){
         const gc = grandTotals.byGroupConcept[grupoLabelFinal][cat] = grandTotals.byGroupConcept[grupoLabelFinal][cat] || {count:0, total:0};
         if(amtTotal > 0){ gc.count += 1; }  // 🔧 FIX: solo cuenta uds con importe>0
         gc.total += amtTotal;
+        // 🏷️ Precio configurado (regla: "Canje", "Marina +70"…) · se desglosa dentro de su tipo
+        if(_g3){
+          const _nl = x => String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+          if(rawTipo && _nl(rawTipo) !== _nl(e.tipo) && _nl(rawTipo) !== _nl(_g3)){
+            const _lb = String(rawTipo).trim();
+            gc.labels = gc.labels || {};
+            const _lx = gc.labels[_lb] = gc.labels[_lb] || {count:0, total:0};
+            if(amtTotal > 0) _lx.count += 1;
+            _lx.total += amtTotal;
+          }
+        }
       });
       // 🐛 FIX Feb 2026 · Override datáfono aplicado a `cobrosByFp` a nivel de día.
       //   Si el usuario mete el total del datáfono manual (dfManual), reclasifica
@@ -10786,11 +10797,16 @@ function _buildAnnualReport(year, monthFilterIdx){
         const _grupoPills = _gruposDeConc.length
           ? _gruposDeConc.map(x => `<span style="display:inline-block;background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;border-radius:4px;padding:1px 6px;margin:0 3px 2px 0;font-size:10px;font-weight:600">${escapeHtml(x.grupo)}: <b>${x.count}</b> · ${fmt(x.total)}</span>`).join('')
           : '';
+        const _labelPills = _gruposDeConc.flatMap(x => Object.entries((_gcData[x.grupo][conc] || {}).labels || {})
+            .filter(([,v]) => v.count > 0)
+            .map(([lb,v]) => `<span data-testid="ar-rule-label" style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px;margin:0 3px 2px 0;font-size:10px;font-weight:600">🏷️ ${escapeHtml(lb)} · ${escapeHtml(x.grupo)}: <b>${v.count}</b> · ${fmt(v.total)}</span>`))
+          .join('');
         html += `<tr class="cat-detail ${cid} ar-clickable-item" data-entries="${_entJson}" data-concept="${escapeHtml(conc)}" style="display:none;background:#fafafa;border-bottom:1px dashed #e5e7eb;cursor:pointer" title="${L('Clica per veure els dies i saltar-hi','Clic para ver los días e ir')}">
           <td></td>
           <td style="padding:5px 8px 5px 32px;font-size:12px;color:#475569;font-style:italic">
             ${escapeHtml(conc)} <span style="color:#0891b2;font-size:10px">📅 ver días</span>
             ${_grupoPills ? `<div style="margin-top:4px;font-style:normal;line-height:1.5">${_grupoPills}</div>` : ''}
+            ${_labelPills ? `<div style="margin-top:2px;font-style:normal;line-height:1.5"><span style="font-size:10px;color:#92400e;margin-right:4px">${L('inclou','incluye')}:</span>${_labelPills}</div>` : ''}
           </td>
           <td style="padding:5px 8px;text-align:right;font-family:'Courier New',monospace;font-size:12px;color:#0891b2">${cCnt}</td>
           <td style="padding:5px 8px;text-align:right;font-family:'Courier New',monospace;font-size:12px;color:#166534">${fmt(cTot)}</td>
@@ -10829,7 +10845,9 @@ function _buildAnnualReport(year, monthFilterIdx){
         const d = groupConceptData[g][c];
         if(!d){ return `<td style="padding:6px 8px;text-align:center;color:#cbd5e1">·</td>`; }
         rowCnt += d.count; rowTotal += d.total;
-        return `<td style="padding:6px 8px;text-align:center"><b style="color:#0f172a">${d.count}</b><br><span style="font-size:10px;color:#64748b;font-family:'Courier New',monospace">${fmt(d.total)}</span></td>`;
+        const _lbHtml = Object.entries(d.labels || {}).filter(([,v]) => v.count > 0)
+          .map(([lb,v]) => `<div data-testid="ar-cell-rule-label" style="font-size:10px;color:#92400e;margin-top:2px">🏷️ ${escapeHtml(lb)}: <b>${v.count}</b> · ${fmt(v.total)}</div>`).join('');
+        return `<td style="padding:6px 8px;text-align:center"><b style="color:#0f172a">${d.count}</b><br><span style="font-size:10px;color:#64748b;font-family:'Courier New',monospace">${fmt(d.total)}</span>${_lbHtml}</td>`;
       }).join('');
       html += `<tr style="border-bottom:1px solid #e5e7eb"><td style="padding:6px 8px;font-weight:600;color:#0f172a">${escapeHtml(g)}</td>${cells}<td style="padding:6px 8px;text-align:right;font-weight:700;color:#0891b2;background:#f1f5f9">${rowCnt}</td><td style="padding:6px 8px;text-align:right;font-family:'Courier New',monospace;font-weight:700;background:#f1f5f9">${fmt(rowTotal)}</td></tr>`;
     });
