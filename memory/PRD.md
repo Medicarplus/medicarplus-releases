@@ -61,3 +61,4 @@ Full-stack POS and management application for medical driver-license centers.
 - Pendiente: publicar release v2.3.5 (package.json ya en 2.3.5).
 - Dic 2026: Informe anual muestra etiquetas de reglas (🏷️ Canje, Marina +70) dentro de su tipo: línea 'incluye' en Facturación por categoría y en celdas de 'Desglose por grupo y tipo' (gc.labels).
 - Dic 2026: eliminado Canje fijo (seed + fallback 66,50€) · cada centro configura sus reglas. _canonGrupo reconoce catalán (Armes, Grues, Esports, Seguretat, Animals perillosos). 14/14 tests reglas multi-grupo.
+- Dic 2026: v2.3.5 ya existía en GitHub → versión subida a 2.3.6 para la release.
