@@ -2655,6 +2655,7 @@ function openLibroRegistro(){
   };
 }
 function openStats(initialSection){
+  window._trafDetailGrupo = '';  // el filtro de grupo del desglose empieza siempre en «Todos»
   const s=loadStats();
   // isCA local perquè les cadenes internacionalitzades tinguin scope aquí
   const isCA = (typeof currentLang!=='undefined' && currentLang==='ca');
@@ -4302,8 +4303,29 @@ function openStats(initialSection){
       .sort((a,b) => _ord(a.tipo) - _ord(b.tipo) || a.grupo.localeCompare(b.grupo) || b.precio - a.precio || a.customLabel.localeCompare(b.customLabel));
   }
   // Renderiza el HTML del bloque desglose (vista pantalla · con colores por tipo)
+  // 🔎 Filtro por grupo del Desglose profesional (se recuerda mientras la ventana sigue abierta)
+  window._trafDetailFilter = function(sel){
+    const g = sel ? sel.value : '';
+    window._trafDetailGrupo = g;
+    const block = sel && sel.closest('[data-testid="traf-detail-block"]');
+    if(!block) return;
+    let n = 0, t = 0;
+    block.querySelectorAll('tr[data-grupo]').forEach(tr => {
+      const show = !g || tr.dataset.grupo === g;
+      tr.style.display = show ? '' : 'none';
+      if(show){ n += +tr.dataset.n || 0; t += +tr.dataset.t || 0; }
+    });
+    const cEl = block.querySelector('[data-testid="traf-detail-total-count"]');
+    const aEl = block.querySelector('[data-testid="traf-detail-total-amount"]');
+    const lEl = block.querySelector('[data-testid="traf-detail-total-label"]');
+    if(cEl) cEl.textContent = n;
+    if(aEl) aEl.textContent = _fmtEur(Math.round(t * 100) / 100);
+    if(lEl) lEl.textContent = g ? ('TOTAL ' + g.toUpperCase()) : 'TOTAL FACTURACIÓN';
+  };
   function _trafDetailBlockHtml(rows, year, monthLabel, colorMap){
     if(!rows.length) return '';
+    const _grupos = Array.from(new Set(rows.map(d => d.grupo))).sort((a,b) => a.localeCompare(b));
+    const _gSel = _grupos.includes(window._trafDetailGrupo) ? window._trafDetailGrupo : '';
     const label = monthLabel ? `${monthLabel} ${year}` : `${year}`;
     // Cuenta precios por etiquetar (multi-precio sin label)
     const needsLabel = rows.filter(d => d.variantCount >= 2 && !d.customLabel).length;
@@ -4315,7 +4337,7 @@ function openStats(initialSection){
       const needsFlag = (d.variantCount >= 2 && !d.customLabel)
         ? `<div style="font-size:9.5px;color:#64748b;margin-top:1px;font-weight:500">· ${d.variantCount} precios</div>`
         : '';
-      return `<tr>
+      return `<tr data-grupo="${escapeHtml(d.grupo)}" data-n="${d.count}" data-t="${d.total}" style="${_gSel && d.grupo !== _gSel ? 'display:none' : ''}">
         <td style="padding:6px 10px;border:1px solid #2a3040;text-align:center;font-weight:700;color:#7ec8ff">${d.count}</td>
         <td style="padding:6px 10px;border:1px solid #2a3040;color:${color};font-weight:700">${d.tipo}${customBadge}${needsFlag}</td>
         <td style="padding:6px 10px;border:1px solid #2a3040;color:#e2e8f0">${d.grupo}</td>
@@ -4323,8 +4345,13 @@ function openStats(initialSection){
         <td style="padding:6px 10px;border:1px solid #2a3040;text-align:right;color:#3ddc97;font-weight:700">${d.total ? _fmtEur(d.total) : '—'}</td>
       </tr>`;
     }).join('');
-    const totalCount = rows.reduce((s,d) => s + d.count, 0);
-    const totalAmount = rows.reduce((s,d) => s + d.total, 0);
+    const _visRows = _gSel ? rows.filter(d => d.grupo === _gSel) : rows;
+    const totalCount = _visRows.reduce((s,d) => s + d.count, 0);
+    const totalAmount = _visRows.reduce((s,d) => s + d.total, 0);
+    const grupoSelect = `<select data-testid="traf-detail-grupo-filter" onchange="window._trafDetailFilter(this)" style="background:#141821;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:11.5px;cursor:pointer">
+        <option value="">Todos los grupos</option>
+        ${_grupos.map(g => `<option value="${escapeHtml(g)}" ${g === _gSel ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+      </select>`;
     const banner = needsLabel > 0
       ? `<div data-testid="traf-tariff-banner" id="trafTariffHint" style="margin-bottom:8px;padding:5px 10px;background:transparent;border:1px dashed #334155;border-radius:6px;display:flex;align-items:center;gap:8px;font-size:11px;color:#64748b">
           <span style="opacity:.8">${needsLabel} precio${needsLabel===1?'':'s'} con tarifa distinta a la habitual · si quieres categorizarlo${needsLabel===1?'':'s'}:</span>
@@ -4339,7 +4366,10 @@ function openStats(initialSection){
     })();
     return `
       <div style="margin-top:16px" data-testid="traf-detail-block">
-        <div class="small" style="margin-bottom:8px;color:#94a3b8;font-weight:600;letter-spacing:.5px">📋 DESGLOSE PROFESIONAL · ${label} · agrupado por Tipo + Grupo + Precio</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+          <div class="small" style="color:#94a3b8;font-weight:600;letter-spacing:.5px">📋 DESGLOSE PROFESIONAL · ${label} · agrupado por Tipo + Grupo + Precio</div>
+          <label class="small" style="color:#94a3b8;display:flex;align-items:center;gap:6px">Grupo: ${grupoSelect}</label>
+        </div>
         ${bannerHtml}
         <table style="border-collapse:collapse;font-size:12px;font-family:'Consolas','Menlo',monospace;width:100%">
           <thead><tr style="background:#1a1e26">
@@ -4351,9 +4381,9 @@ function openStats(initialSection){
           </tr></thead>
           <tbody>${bodyRows}</tbody>
           <tfoot><tr style="background:#1f2530">
-            <td style="padding:8px;border:1px solid #2a3040;text-align:center;font-weight:700;color:#7ec8ff;font-size:14px">${totalCount}</td>
-            <td colspan="3" style="padding:8px;border:1px solid #2a3040;font-weight:700;color:#e2e8f0">TOTAL FACTURACIÓN</td>
-            <td style="padding:8px;border:1px solid #2a3040;text-align:right;font-weight:700;color:#3ddc97;font-size:14px">${_fmtEur(totalAmount)}</td>
+            <td data-testid="traf-detail-total-count" style="padding:8px;border:1px solid #2a3040;text-align:center;font-weight:700;color:#7ec8ff;font-size:14px">${totalCount}</td>
+            <td data-testid="traf-detail-total-label" colspan="3" style="padding:8px;border:1px solid #2a3040;font-weight:700;color:#e2e8f0">${_gSel ? 'TOTAL ' + escapeHtml(_gSel.toUpperCase()) : 'TOTAL FACTURACIÓN'}</td>
+            <td data-testid="traf-detail-total-amount" style="padding:8px;border:1px solid #2a3040;text-align:right;font-weight:700;color:#3ddc97;font-size:14px">${_fmtEur(totalAmount)}</td>
           </tr></tfoot>
         </table>
         <div class="small" style="color:#64748b;margin-top:6px;font-style:italic">💡 Cada combinación única de Tipo·Grupo·Precio aparece como una fila con su cantidad y facturación total.</div>
