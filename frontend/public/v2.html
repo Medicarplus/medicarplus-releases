@@ -4381,15 +4381,15 @@ function openStats(initialSection){
     const max = Math.max(1, ...values);
     const bars = labels.map((lb,i) => {
       const v = values[i] || 0;
-      const h = Math.round((v / max) * (H - 30));
+      const h = Math.round((v / max) * (H - 46));
       const c = (colors && colors[i]) || '#f5b301';
-      return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:32px">
+      return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:0">
         <div style="font-size:10px;color:#e2e8f0;font-family:'Consolas',monospace;margin-bottom:4px;height:14px">${v||''}</div>
         <div title="${lb}: ${v}" style="width:70%;background:linear-gradient(180deg,${c},${c}55);height:${h}px;border-radius:4px 4px 0 0;transition:all .3s;min-height:2px"></div>
-        <div style="font-size:10px;color:#94a3b8;margin-top:4px;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap">${lb}</div>
+        <div title="${lb}" style="font-size:10px;color:#94a3b8;margin-top:4px;text-transform:uppercase;letter-spacing:.2px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis">${lb}</div>
       </div>`;
     }).join('');
-    return `<div style="display:flex;align-items:flex-end;gap:6px;height:${H}px;padding:8px;background:#0e1117;border:1px solid #2a3040;border-radius:8px">${bars}</div>`;
+    return `<div style="display:flex;align-items:flex-end;gap:6px;height:${H}px;padding:8px;background:#0e1117;border:1px solid #2a3040;border-radius:8px;box-sizing:border-box;overflow:hidden">${bars}</div>`;
   }
 
   // ============================================================================
@@ -4741,7 +4741,7 @@ function openStats(initialSection){
       const licenseBlock = _trafLicenseMatrixHtml(licenseData, year, null);
       body.innerHTML = `
         <div data-testid="traffic-stats-year" style="display:flex;flex-direction:column;gap:14px">
-          <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px">
+          <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px">
             <div>
               <div class="small" style="margin-bottom:6px;color:#94a3b8;font-weight:600;letter-spacing:.5px">📈 ENTRADAS DE TRÁFICO POR MES · ${year}</div>
               ${chart}
@@ -4829,7 +4829,7 @@ function openStats(initialSection){
       const licenseBlockM = _trafLicenseMatrixHtml(licenseDataM, year, MESOS[monthSel-1]);
       body.innerHTML = `
         <div data-testid="traffic-stats-month" style="display:flex;flex-direction:column;gap:14px">
-          <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px">
+          <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px">
             <div>
               <div class="small" style="margin-bottom:6px;color:#94a3b8;font-weight:600;letter-spacing:.5px">📈 ENTRADAS POR DÍA · ${MESOS[monthSel-1]} ${year}</div>
               ${chart}
