@@ -50,3 +50,12 @@ Full-stack POS and management application for medical driver-license centers.
 - Always run `node commercial/build/obfuscate.js` after any JS edit in `v2.html`.
 - `/app/tramitacion-lab/` lives in parallel and must NOT be mixed with MediCar.
 - NEVER hardcode a specific user's business rules in the app (e.g., "66,50€ = Canje"). Each client has their own `caja.tarifas.rules.v1` in localStorage.
+
+## Dic 2026 · 5 pautas "+70 MARINA" (estadísticas)
+1. Fix: precio configurable ("Marina +70") se perdía (se convertía en "Marina"). Ahora aparece como etiqueta 🏷️ en Desglose profesional. Reglas también casan grupo canónico (Náutica→Marina).
+2. Estadísticas Tráfico + Informe anual agrupan tipos: Expedición/Obtención/Inicial/Canje → Obtención; Renovación/Prórroga/Revisión/Periódica → Renovación; Recuperación. Otros tipos → "Otros" (solo Tráfico stats). Panel principal sin cambios. Helper global `window._trafGroup3`, `window._canonGrupo`.
+3. Etiquetas de reglas (Canje, Marina +70) solo en Desglose profesional; cuentan dentro de su tipo base arriba.
+4. Botón "Recuento de tasas" en tarjeta Tasas DGT (N × tasa = subtotal).
+5. Estadísticas Tráfico abre en vista mensual del mes actual; Informe anual abre en mes actual (fix título PDF mes off-by-one).
+- Overrides manuales de tabla Tráfico ahora usan clave 'G:<tipo>' (los antiguos por tipo separado se ignoran).
+- Pendiente: publicar release v2.3.5 (package.json ya en 2.3.5).

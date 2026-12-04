@@ -2690,7 +2690,7 @@ function openStats(initialSection){
         return sortedYears.map(y => `<option value="${y}" ${y===cur?'selected':''}>📅 ${y}</option>`).join('');
       })()}</select>
       <select id="stMode" style="background:#141821;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px"><option value="year">📅 ${isCA?'Vista anual (12 mesos)':'Vista anual (12 meses)'}</option><option value="month">📆 ${isCA?'Vista mensual':'Vista mensual'}</option></select>
-      <select id="stMonth" style="background:#141821;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:none">${MESOS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('')}</select>
+      <select id="stMonth" style="background:#141821;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:none">${MESOS.map((m,i)=>`<option value="${i+1}" ${(i+1)===(new Date().getMonth()+1)?'selected':''}>${m}</option>`).join('')}</select>
       <button class="btn" id="stPrev">← ${isCA?'Any ant.':'Año ant.'}</button>
       <button class="btn" id="stNext">${isCA?'Any seg.':'Año sig.'} →</button>
       <div style="flex:1"></div>
@@ -2718,6 +2718,11 @@ function openStats(initialSection){
   let currentSection = initSec;
   const setSection = (sec) => {
     currentSection = sec;
+    // 📅 Tráfico abre por defecto en el MES ACTUAL (vista mensual) · solo la primera vez
+    if(sec === 'traffic' && !back._trafMonthDefaulted){
+      back._trafMonthDefaulted = true;
+      const _mEl = back.querySelector('#stMode'); if(_mEl) _mEl.value = 'month';
+    }
     back.querySelectorAll('#stSectionSwitch button').forEach(b => {
       const active = b.dataset.section === sec;
       const themeMap = { autos:{bg:'#3a2a15',bo:'#f5b301',co:'#f5b301'}, traffic:{bg:'#152a3a',bo:'#7ec8ff',co:'#7ec8ff'}, sms:{bg:'#0f3a20',bo:'#22c55e',co:'#22c55e'}, cites:{bg:'#0c2a3e',bo:'#0ea5e9',co:'#0ea5e9'} };
@@ -4111,56 +4116,32 @@ function openStats(initialSection){
     return t.charAt(0).toUpperCase() + t.slice(1);
   }
   function _trafBaseCat(tipo){ return _trafNormalizeCat(tipo); }
-  // Normalitza el "grupo" fusionant sinònims i variacions (S.P/S. privada/Seguridad Privada →
-  // Seguridad; Náutica → Marina; A. peligrosos → Animales peligrosos; Conducir → Conducción…).
-  // Els canònics coincideixen amb els del programa DGT: Conducción, Armas, Seguridad,
-  // Animales peligrosos, Grúas, Deportes, Marina, Ciclomotor, BTP, Otro.
-  window._normalizeGrupo = function(raw){
-    const t = String(raw||'').trim();
-    if(!t) return '';
-    const lc = t.toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-      .replace(/[\.\-_]/g,' ')
-      .replace(/\s+/g,' ')
-      .trim();
-    // Ordre: patrons més específics primer
-    if(/\banim(al(es)?)?\b.*\bp(eli|eligros(o|os))?\b|\banim(al(es)?)?\s*(p(eli|eligros(o|os))?)?\b|^a p$|^a peligrosos$|^a peli$/.test(lc)) return 'Animales peligrosos';
-    if(/\bmarina\b|\bnautic[ao]\b|\bnautic\b/.test(lc)) return 'Marina';
-    if(/\bseg(uridad)?\s*(priv(ada)?)?\b|\bs\s*p(rivad[ao])?\b|^sp$/.test(lc)) return 'Seguridad';
-    if(/\bconduc(cion|ci[oó]n|ir)?\b|\bcond\b/.test(lc)) return 'Conducción';
-    if(/\bciclomot(or)?\b|\bciclo\b/.test(lc)) return 'Ciclomotor';
-    if(/\barm[ao]s?\b/.test(lc)) return 'Armas';
-    if(/\bgru?as?\b/.test(lc)) return 'Grúas';
-    if(/\bdeport(es|iv[ao])?\b/.test(lc)) return 'Deportes';
-    if(/\bbtp\b/.test(lc)) return 'BTP';
-    if(/\brecupera(cion|ci[oó]n)?\b/.test(lc)) return 'Recuperación';
-    if(/\botros?\b/.test(lc)) return 'Otro';
-    // Fallback: capitalitza la primera lletra i deixa la resta com estava
-    return t.charAt(0).toUpperCase() + t.slice(1);
-  };
+  window._normalizeGrupo = window._canonGrupo;
   window._trafNormalizeCat = _trafNormalizeCat;
   // Retorna l'array complet de categories detectades al CSV (ordenat alfabèticament).
   // S'utilitza per generar dinàmicament les columnes de la taula.
+  // 📊 Estadísticas agrupadas · solo 3 tipos (+ "Otros" si el CSV trae algo distinto).
+  //   Las reglas de precio (ej. "Marina +70", "Canje") cuentan dentro de su tipo base.
+  const _TRAF_STATS_CATS = ['Obtención','Renovación','Recuperación'];
+  const _TRAF_STATS_COLORS = { 'Obtención':'#7ec8ff', 'Renovación':'#fb923c', 'Recuperación':'#22d3ee', 'Otros':'#94a3b8' };
+  function _trafStatsCat(e){
+    const eff = window._effectiveTipo ? window._effectiveTipo(e) : e.tipo;
+    return window._trafGroup3(eff) || window._trafGroup3(e.tipo) || 'Otros';
+  }
   function _trafDetectedCats(){
     let src = {};
     try{ src = (JSON.parse(localStorage.getItem(KEYS['trafic']))||{}).byDate || {} }catch(e){ src = {} }
-    const set = new Set();
+    let hasOtros = false;
     for(const iso of Object.keys(src)){
-      const list = src[iso] || [];
-      for(const e of list){
-        // Incluye TRAF importado (CSV DGT) Y manual (Renov/Obtención escrita a mano)
+      for(const e of (src[iso] || [])){
         if(!e || e.kind !== 'TRAF' || e.retorno) continue;
-        set.add(_trafBaseCat(window._effectiveTipo?window._effectiveTipo(e):e.tipo));
+        if(_trafStatsCat(e) === 'Otros'){ hasOtros = true; break; }
       }
+      if(hasOtros) break;
     }
-    if(set.size === 0) ['Renovación','Expedición','Duplicado','Canje','Otro'].forEach(c => set.add(c));
-    return Array.from(set).sort();
+    return hasOtros ? [..._TRAF_STATS_CATS, 'Otros'] : [..._TRAF_STATS_CATS];
   }
-  // Colors dinàmics: mateixa paleta per index, mateix ordre alfabètic → estable entre renders
-  function _trafColorFor(cat, cats){
-    const idx = (cats || _trafDetectedCats()).indexOf(cat);
-    return TRAF_COLOR_PALETTE[Math.max(0, idx) % TRAF_COLOR_PALETTE.length];
-  }
+  function _trafColorFor(cat){ return _TRAF_STATS_COLORS[cat] || '#94a3b8'; }
   // Compatibilitat amb codi existent
   const TRAF_CATS = _trafDetectedCats();
   const TRAF_COLORS = TRAF_CATS.reduce((o,c) => { o[c] = _trafColorFor(c, TRAF_CATS); return o; }, {});
@@ -4172,7 +4153,7 @@ function openStats(initialSection){
     // 🚫 Excluye entradas con importe=0 y tasa=0 SALVO que el usuario active "Contar 0€"
     // (sincronizado con el toggle del panel principal y del Libro de Registro)
     const countZero = (typeof getCountZero === 'function') ? getCountZero() : (localStorage.getItem('caja.count_zero') === '1');
-    const out = { count:0, byCat:{}, byCatGroup:{}, importe:0, tasas:0, daily:{}, monthly:{} };
+    const out = { count:0, byCat:{}, byCatGroup:{}, importe:0, tasas:0, daily:{}, monthly:{}, tasaCounts:{} };
     TRAF_CATS.forEach(c => { out.byCat[c] = 0; out.byCatGroup[c] = {}; });
     for(const iso of Object.keys(src)){
       const dt = new Date(iso + 'T00:00:00');
@@ -4188,7 +4169,7 @@ function openStats(initialSection){
         const desc = +e.descuento || 0;
         // Exclusión 0€: si subtotal (importe - descuento + tasa) es 0 → NO cuenta como certificado
         if(!countZero && (imp - desc + ta) <= 0) continue;
-        const cat = _trafBaseCat(window._effectiveTipo?window._effectiveTipo(e):e.tipo);
+        const cat = _trafStatsCat(e);
         const grp = (window._normalizeGrupo?window._normalizeGrupo(e.grupo):String(e.grupo || 'Sin grupo').trim()) || 'Sin grupo';
         out.count++;
         out.byCat[cat] = (out.byCat[cat] || 0) + 1;
@@ -4197,6 +4178,12 @@ function openStats(initialSection){
         out.byCatGroup[cat][grp] = (out.byCatGroup[cat][grp] || 0) + 1;
         out.importe += imp;
         out.tasas += ta;
+        // 🧾 Recuento de tasas · agrupa por importe unitario de la tasa
+        if(ta > 0){
+          const tk = ta.toFixed(2);
+          if(!out.tasaCounts[tk]) out.tasaCounts[tk] = { tasa:+tk, n:0 };
+          out.tasaCounts[tk].n++;
+        }
         // Monthly bucket
         const mk = `${y}-${String(m).padStart(2,'0')}`;
         if(!out.monthly[mk]) out.monthly[mk] = { count:0, byCat:{}, byCatGroup:{}, importe:0, tasas:0 };
@@ -4266,17 +4253,17 @@ function openStats(initialSection){
           const ta = +e.tasa || 0;
           const desc = +e.descuento || 0;
           if(!countZero && (imp - desc + ta) <= 0) continue;
-          const tipo = _trafBaseCat(window._effectiveTipo?window._effectiveTipo(e):e.tipo);
+          const tipo = _trafStatsCat(e);
           const grupo = (window._normalizeGrupo?window._normalizeGrupo(e.grupo):String(e.grupo || 'Sin grupo').trim()) || 'Sin grupo';
           const precio = +imp || 0;
-          // 💰 Captura la etiqueta de la regla de tarifa (si hay match) para distinguir
-          //    visualmente precios "legítimos" (ej. "+70 años", "Nocturno"…) de duplicados.
+          // 💰 Etiqueta de la regla de precio (ej. "Marina +70", "Canje") · solo en este desglose.
+          //    Si el tipo es "Otros", se muestra el nombre original (ej. "Duplicado").
           let customLabel = '';
           try{
-            if(window._matchTariffRule){
-              const ruleName = window._matchTariffRule(e);
-              if(ruleName && _trafBaseCat(ruleName) !== tipo) customLabel = ruleName;
-            }
+            const _n = x => String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+            const eff = window._effectiveTipo ? window._effectiveTipo(e) : e.tipo;
+            if(eff && _n(eff) !== _n(e.tipo) && _n(eff) !== _n(tipo)) customLabel = String(eff).trim();
+            else if(tipo === 'Otros') customLabel = _trafNormalizeCat(e.tipo);
           }catch(_){}
           const k = `${tipo}||${grupo}||${precio.toFixed(2)}||${customLabel}`;
           if(!detailMap[k]) detailMap[k] = { tipo, grupo, precio, customLabel, count:0, total:0, tasa:0 };
@@ -4289,17 +4276,20 @@ function openStats(initialSection){
     // 🔍 Marca filas que forman parte de un grupo (tipo+grupo) con 2+ precios distintos:
     //    estas son las que PROBABLEMENTE necesitan una etiqueta explicativa
     //    (ej. descuento +70, convenio, nocturno…). Por centro cambia.
-    const groupSizes = {};
+    //    Solo cuentan los precios SIN etiqueta (los etiquetados ya están explicados).
+    const groupPrices = {};
     Object.values(detailMap).forEach(d => {
+      if(d.customLabel) return;
       const gk = `${d.tipo}||${d.grupo}`;
-      groupSizes[gk] = (groupSizes[gk] || 0) + 1;
+      (groupPrices[gk] = groupPrices[gk] || new Set()).add(d.precio.toFixed(2));
     });
     Object.values(detailMap).forEach(d => {
       const gk = `${d.tipo}||${d.grupo}`;
-      d.variantCount = groupSizes[gk];
+      d.variantCount = d.customLabel ? 1 : (groupPrices[gk] ? groupPrices[gk].size : 1);
     });
+    const _ord = t => { const i = [..._TRAF_STATS_CATS, 'Otros'].indexOf(t); return i < 0 ? 99 : i; };
     return Object.values(detailMap)
-      .sort((a,b) => a.tipo.localeCompare(b.tipo) || a.grupo.localeCompare(b.grupo) || b.precio - a.precio);
+      .sort((a,b) => _ord(a.tipo) - _ord(b.tipo) || a.grupo.localeCompare(b.grupo) || b.precio - a.precio || a.customLabel.localeCompare(b.customLabel));
   }
   // Renderiza el HTML del bloque desglose (vista pantalla · con colores por tipo)
   function _trafDetailBlockHtml(rows, year, monthLabel, colorMap){
@@ -4421,7 +4411,7 @@ function openStats(initialSection){
   const _TRAF_CLASS_PRO  = ['C','C1','C+E','C1+E','D','D1','D+E','D1+E','BTP'];
   const _TRAF_CLASS_NORM = ['A','A1','A2','AM','B','B+E','B1'];
   const _TRAF_CLASS_ALL  = [..._TRAF_CLASS_NORM, ..._TRAF_CLASS_PRO]; // orden de visualización
-  const _TRAF_LICENSE_TYPES = ['Expedición','Renovación','Recuperación'];
+  const _TRAF_LICENSE_TYPES = ['Obtención','Renovación','Recuperación'];
 
   function _trafExtractLicenseInfo(e){
     if(!e || e.kind !== 'TRAF' || e.retorno) return null;
@@ -4472,8 +4462,7 @@ function openStats(initialSection){
           const grp = window._normalizeGrupo ? window._normalizeGrupo(e.grupo) : String(e.grupo||'').trim();
           if(grp !== 'Conducción') continue;
           // Solo los 3 tipos pedidos
-          const tipoRaw = window._effectiveTipo ? window._effectiveTipo(e) : e.tipo;
-          const baseType = _trafBaseCat(tipoRaw);
+          const baseType = _trafStatsCat(e);
           if(!_TRAF_LICENSE_TYPES.includes(baseType)) continue;
           // Extraer clase + pro/normal del CSV nuevo
           const info = _trafExtractLicenseInfo(e);
@@ -4509,7 +4498,7 @@ function openStats(initialSection){
     const classes = data.classesSeen;
     // Totales fila
     const rowTotals = {};
-    const colTotals = { Expedición:{norm:0,pro:0}, Renovación:{norm:0,pro:0}, Recuperación:{norm:0,pro:0} };
+    const colTotals = { Obtención:{norm:0,pro:0}, Renovación:{norm:0,pro:0}, Recuperación:{norm:0,pro:0} };
     let grandTotal = 0;
     classes.forEach(c => {
       let rt = 0;
@@ -4522,7 +4511,7 @@ function openStats(initialSection){
       rowTotals[c] = rt;
       grandTotal += rt;
     });
-    const typeColors = { 'Expedición':'#3ddc97', 'Renovación':'#7ec8ff', 'Recuperación':'#f5b301' };
+    const typeColors = { 'Obtención':'#3ddc97', 'Renovación':'#7ec8ff', 'Recuperación':'#f5b301' };
     const cell = (n, color) => `<td style="padding:6px 8px;border:1px solid #2a3040;text-align:center;font-family:'Consolas',monospace;color:${n?color:'#475569'};font-weight:${n?'600':'400'}">${n || ''}</td>`;
     const rows = classes.map(c => {
       const parts = [];
@@ -4560,7 +4549,7 @@ function openStats(initialSection){
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">
           ${kpi('Normales', sumNorm, '#7ec8ff')}
           ${kpi('Profesionales', sumPro, '#f5b301')}
-          ${kpi('Expediciones', colTotals['Expedición'].norm + colTotals['Expedición'].pro, '#3ddc97')}
+          ${kpi('Obtenciones', colTotals['Obtención'].norm + colTotals['Obtención'].pro, '#3ddc97')}
           ${kpi('Renovaciones', colTotals['Renovación'].norm + colTotals['Renovación'].pro, '#7ec8ff')}
           ${kpi('Recuperaciones', colTotals['Recuperación'].norm + colTotals['Recuperación'].pro, '#f5b301')}
         </div>
@@ -4569,7 +4558,7 @@ function openStats(initialSection){
             <thead>
               <tr style="background:#1a1e26">
                 <th rowspan="2" style="padding:8px 10px;border:1px solid #2a3040;background:#1a1e26;text-align:left;min-width:80px;color:#cbd5e1">CLASE</th>
-                <th colspan="2" style="padding:8px;border:1px solid #2a3040;background:#1a1e26;text-align:center;color:${typeColors['Expedición']};text-transform:uppercase">EXPEDICIÓN</th>
+                <th colspan="2" style="padding:8px;border:1px solid #2a3040;background:#1a1e26;text-align:center;color:${typeColors['Obtención']};text-transform:uppercase">OBTENCIÓN</th>
                 <th colspan="2" style="padding:8px;border:1px solid #2a3040;background:#1a1e26;text-align:center;color:${typeColors['Renovación']};text-transform:uppercase">RENOVACIÓN</th>
                 <th colspan="2" style="padding:8px;border:1px solid #2a3040;background:#1a1e26;text-align:center;color:${typeColors['Recuperación']};text-transform:uppercase">RECUPERACIÓN</th>
                 <th rowspan="2" style="padding:8px 10px;border:1px solid #2a3040;background:#1a1e26;text-align:center;color:#a855f7">TOTAL</th>
@@ -4638,6 +4627,31 @@ function openStats(initialSection){
     });
   }
 
+  // 🧾 Recuento de tasas · "90 × 24,58 € = 2.212,20 €" por cada importe de tasa cobrado
+  function _trafTasasRecuentoHtml(agg){
+    const list = Object.values(agg.tasaCounts || {}).sort((a,b) => b.tasa - a.tasa);
+    if(!list.length) return `<div class="small" style="color:#64748b;font-style:italic">Sin tasas cobradas en este periodo.</div>`;
+    let sumN = 0, sumT = 0;
+    const rows = list.map(t => {
+      const sub = Math.round(t.n * t.tasa * 100) / 100;
+      sumN += t.n; sumT += sub;
+      return `<tr data-testid="traf-tasa-row"><td style="padding:5px 10px;border:1px solid #2a3040;text-align:right;color:#7ec8ff;font-weight:700">${t.n}</td><td style="padding:5px 6px;border:1px solid #2a3040;text-align:center;color:#64748b">×</td><td style="padding:5px 10px;border:1px solid #2a3040;text-align:right;color:#f5b301">${_fmtEur(t.tasa)}</td><td style="padding:5px 6px;border:1px solid #2a3040;text-align:center;color:#64748b">=</td><td style="padding:5px 10px;border:1px solid #2a3040;text-align:right;color:#f5b301;font-weight:700">${_fmtEur(sub)}</td></tr>`;
+    }).join('');
+    return `<table style="border-collapse:collapse;font-size:12px;font-family:'Consolas','Menlo',monospace;min-width:340px">
+      <thead><tr style="background:#1a1e26"><th style="padding:6px 10px;border:1px solid #2a3040;color:#7ec8ff">CANTIDAD</th><th style="border:1px solid #2a3040"></th><th style="padding:6px 10px;border:1px solid #2a3040;color:#f5b301">TASA</th><th style="border:1px solid #2a3040"></th><th style="padding:6px 10px;border:1px solid #2a3040;color:#f5b301">TOTAL</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr style="background:#1f2530"><td style="padding:6px 10px;border:1px solid #2a3040;text-align:right;color:#7ec8ff;font-weight:800">${sumN}</td><td colspan="3" style="padding:6px 10px;border:1px solid #2a3040;color:#e2e8f0;font-weight:700">TOTAL TASAS</td><td data-testid="traf-tasas-recuento-total" style="padding:6px 10px;border:1px solid #2a3040;text-align:right;color:#f5b301;font-weight:800">${_fmtEur(sumT)}</td></tr></tfoot>
+    </table>`;
+  }
+  function _trafTasasBtnHtml(){
+    return `<button type="button" data-testid="traf-tasas-recuento-btn" onclick="(function(b){var p=document.getElementById('trafTasasRecuento');if(!p)return;var o=p.style.display==='none';p.style.display=o?'block':'none';b.innerHTML=(o?'▴':'▾')+' Recuento de tasas';})(this)" style="margin-top:6px;background:transparent;border:1px solid #f5b30166;color:#f5b301;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer">▾ Recuento de tasas</button>`;
+  }
+  function _trafTasasPanelHtml(agg){
+    return `<div id="trafTasasRecuento" data-testid="traf-tasas-recuento" style="display:none;padding:10px 12px;background:#0e1117;border:1px solid #2a3040;border-left:3px solid #f5b301;border-radius:6px">
+      <div class="small" style="color:#94a3b8;font-weight:600;letter-spacing:.5px;margin-bottom:8px">🧾 RECUENTO DE TASAS COBRADAS</div>
+      ${_trafTasasRecuentoHtml(agg)}
+    </div>`;
+  }
   function renderTrafficTable(){
     const year = +$('#stYear').value;
     const mode = $('#stMode').value;
@@ -4691,7 +4705,7 @@ function openStats(initialSection){
         const dispCat = {}; let rowTotal = 0;
         CATS.forEach(c => {
           const csvVal = md.byCat[c] || 0;
-          const ov = (rowOvr[c] !== undefined) ? +rowOvr[c] : null;
+          const ov = (rowOvr['G:'+c] !== undefined) ? +rowOvr['G:'+c] : null;
           const val = (ov !== null) ? ov : csvVal;
           dispCat[c] = { val, ov, csv: csvVal, groups: (md.byCatGroup && md.byCatGroup[c]) || {} };
           rowTotal += val;
@@ -4709,7 +4723,7 @@ function openStats(initialSection){
           const tip = _trafTooltipHtml(c, d.groups) || `${c}: sin datos`;
           const pencil = isOv ? '<span style="position:absolute;top:1px;right:3px;font-size:9px;color:#fbbf24">✏️</span>' : '';
           const borderExtra = isOv ? 'border:2px solid #fbbf24;' : 'border:1px solid #2a3040;';
-          return `<td class="traf-cell" data-mk="${k}" data-cat="${c}" data-csv="${d.csv}" title="${tip.replace(/"/g,'&quot;')}${isOv?'\\n(Editado a mano · doble clic para volver al CSV)':''}" style="padding:6px 8px;${borderExtra}text-align:center;font-family:'Consolas',monospace;color:${COLORS[c]};cursor:cell;position:relative;user-select:none">${d.val || ''}${pencil}</td>`;
+          return `<td class="traf-cell" data-mk="${k}" data-cat="G:${c}" data-csv="${d.csv}" title="${tip.replace(/"/g,'&quot;')}${isOv?'\\n(Editado a mano · doble clic para volver al CSV)':''}" style="padding:6px 8px;${borderExtra}text-align:center;font-family:'Consolas',monospace;color:${COLORS[c]};cursor:cell;position:relative;user-select:none">${d.val || ''}${pencil}</td>`;
         }).join('');
         const totalBadge = bf > 0 && !md.count ? `<span title="Histórico (Estadísticas Autoescoles)" style="font-size:10px;color:#22d3ee;margin-left:4px">📋</span>` : '';
         return `<tr><td style="padding:6px 10px;border:1px solid #2a3040;font-weight:600;background:#141821;text-transform:capitalize">${mName}</td><td style="padding:6px 10px;border:1px solid #2a3040;text-align:center;font-weight:700;color:#7ec8ff">${rowTotal || ''}${totalBadge}</td>${catCells}<td style="padding:6px 10px;border:1px solid #2a3040;text-align:right;font-family:'Consolas',monospace;color:#3ddc97">${md.importe ? _fmtEur(md.importe) : ''}</td><td style="padding:6px 10px;border:1px solid #2a3040;text-align:right;font-family:'Consolas',monospace;color:#f5b301">${md.tasas ? _fmtEur(md.tasas) : ''}</td></tr>`;
@@ -4749,12 +4763,14 @@ function openStats(initialSection){
             <div style="padding:10px 12px;background:#0e1117;border:1px solid #2a3040;border-left:3px solid #f5b301;border-radius:6px">
               <div class="small" style="color:#94a3b8;letter-spacing:.4px">Total tasas DGT</div>
               <div style="font-size:20px;font-weight:700;color:#f5b301;font-family:'Consolas',monospace">${_fmtEur(agg.tasas)}</div>
+              ${_trafTasasBtnHtml()}
             </div>
             <div style="padding:10px 12px;background:#0e1117;border:1px solid #2a3040;border-left:3px solid #a855f7;border-radius:6px">
               <div class="small" style="color:#94a3b8;letter-spacing:.4px">Facturado + Tasas</div>
               <div style="font-size:20px;font-weight:700;color:#a855f7;font-family:'Consolas',monospace">${_fmtEur(agg.importe + agg.tasas)}</div>
             </div>
           </div>
+          ${_trafTasasPanelHtml(agg)}
           <table style="border-collapse:collapse;font-size:12px;font-family:'Consolas','Menlo',monospace;width:100%">
             <thead><tr style="background:#1a1e26">
               <th style="padding:10px;border:1px solid #2a3040;background:#1a1e26;text-align:left;min-width:100px">MES ${year}</th>
@@ -4773,7 +4789,7 @@ function openStats(initialSection){
             </tr></tfoot>
           </table>
           <div class="small" style="color:#fbbf24;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);border-radius:6px;padding:8px 12px;line-height:1.5">
-            ✏️ <b>Corrección manual</b> · Haz clic en cualquier celda de tipo (Renovación, Prórroga, Periódica, etc.) para ajustar el número a mano si algo no cuadra. <b>Pasa el ratón por encima</b> para ver el desglose por grupo (Marina, Armas, Conducir…). Doble clic sobre una celda editada (borde amarillo) para volver al valor original del CSV.
+            ✏️ <b>Corrección manual</b> · Haz clic en cualquier celda de tipo (Obtención, Renovación, Recuperación) para ajustar el número a mano si algo no cuadra. <b>Pasa el ratón por encima</b> para ver el desglose por grupo (Marina, Armas, Conducir…). Doble clic sobre una celda editada (borde amarillo) para volver al valor original del CSV.
           </div>
           ${detailBlock}
           ${licenseBlock}
@@ -4835,12 +4851,14 @@ function openStats(initialSection){
             <div style="padding:10px 12px;background:#0e1117;border:1px solid #2a3040;border-left:3px solid #f5b301;border-radius:6px">
               <div class="small" style="color:#94a3b8;letter-spacing:.4px">Tasas DGT</div>
               <div style="font-size:20px;font-weight:700;color:#f5b301;font-family:'Consolas',monospace">${_fmtEur(agg.tasas)}</div>
+              ${_trafTasasBtnHtml()}
             </div>
             <div style="padding:10px 12px;background:#0e1117;border:1px solid #2a3040;border-left:3px solid #a855f7;border-radius:6px">
               <div class="small" style="color:#94a3b8;letter-spacing:.4px">Facturado + Tasas</div>
               <div style="font-size:20px;font-weight:700;color:#a855f7;font-family:'Consolas',monospace">${_fmtEur(agg.importe + agg.tasas)}</div>
             </div>
           </div>
+          ${_trafTasasPanelHtml(agg)}
           <table style="border-collapse:collapse;font-size:12px;font-family:'Consolas','Menlo',monospace;width:100%">
             <thead><tr style="background:#1a1e26">
               <th style="padding:8px;border:1px solid #2a3040;background:#1a1e26;text-align:left;min-width:90px">DÍA</th>
@@ -7756,6 +7774,7 @@ window._matchTariffRule = function(entry){
   };
   const tipoN = norm(entry.tipo);
   const grupoN = norm(entry.grupo);
+  const grupoC = window._canonGrupo ? norm(window._canonGrupo(entry.grupo)) : grupoN;
   const imp = +entry.importe || 0;
   let best = null; let bestScore = -1;
   for(const r of rules){
@@ -7769,7 +7788,7 @@ window._matchTariffRule = function(entry){
     }
     // Grupos (opcional): si hay definidos, DEBE coincidir alguno
     if(Array.isArray(r.grupos) && r.grupos.length){
-      const anyMatch = r.grupos.some(g => wordsMatch(norm(g), grupoN));
+      const anyMatch = r.grupos.some(g => wordsMatch(norm(g), grupoN) || wordsMatch(norm(g), grupoC));
       if(!anyMatch) continue;
       score += 2;
     }
@@ -7811,6 +7830,43 @@ window._effectiveTipo = function(e){
   const is66_50 = Math.abs(imp - 66.5) < 0.005;
   if(isExped && isConduc && is66_50) return 'Canje';
   return e.tipo;
+};
+// Normalitza el "grupo" fusionant sinònims i variacions (S.P/S. privada/Seguridad Privada →
+// Seguridad; Náutica → Marina; A. peligrosos → Animales peligrosos; Conducir → Conducción…).
+// Els canònics coincideixen amb els del programa DGT: Conducción, Armas, Seguridad,
+// Animales peligrosos, Grúas, Deportes, Marina, Ciclomotor, BTP, Otro.
+window._canonGrupo = function(raw){
+  const t = String(raw||'').trim();
+  if(!t) return '';
+  const lc = t.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[\.\-_]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+  // Ordre: patrons més específics primer
+  if(/\banim(al(es)?)?\b.*\bp(eli|eligros(o|os))?\b|\banim(al(es)?)?\s*(p(eli|eligros(o|os))?)?\b|^a p$|^a peligrosos$|^a peli$/.test(lc)) return 'Animales peligrosos';
+  if(/\bmarina\b|\bnautic[ao]\b|\bnautic\b/.test(lc)) return 'Marina';
+  if(/\bseg(uridad)?\s*(priv(ada)?)?\b|\bs\s*p(rivad[ao])?\b|^sp$/.test(lc)) return 'Seguridad';
+  if(/\bconduc(cion|cio|ci[oó]n|ir)?\b|\bcond\b/.test(lc)) return 'Conducción';
+  if(/\bciclomot(or)?\b|\bciclo\b/.test(lc)) return 'Ciclomotor';
+  if(/\barm[ao]s?\b/.test(lc)) return 'Armas';
+  if(/\bgru?as?\b/.test(lc)) return 'Grúas';
+  if(/\bdeport(es|iv[ao])?\b/.test(lc)) return 'Deportes';
+  if(/\bbtp\b/.test(lc)) return 'BTP';
+  if(/\brecupera(cion|cio|ci[oó]n)?\b/.test(lc)) return 'Recuperación';
+  if(/\botros?\b/.test(lc)) return 'Otro';
+  // Fallback: capitalitza la primera lletra i deixa la resta com estava
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+// 📊 Estadísticas · agrupa sinónimos DGT (es/ca) en 3 tipos: Obtención, Renovación, Recuperación.
+//   Solo afecta a las estadísticas; el panel principal muestra el nombre original del CSV.
+window._trafGroup3 = function(raw){
+  const lc = String(raw||'').split(',')[0].trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(!lc) return null;
+  if(/^(exped|obten|inicial|canj|canv)/.test(lc)) return 'Obtención';
+  if(/^(renov|prorrog|proroga|revis|period)/.test(lc)) return 'Renovación';
+  if(/^recup/.test(lc)) return 'Recuperación';
+  return null;
 };
 window._normalizeTipoEmpresa2 = function(raw){
   const t = String(raw||'').trim();
@@ -9901,8 +9957,8 @@ function openAnnualReport(){
       </select>
       <label class="small" style="margin:0;color:#cbd5e1">${L('Mes','Mes')}:</label>
       <select id="arMonth" data-testid="ar-month" style="background:#1e293b;color:#f5b301;border:1px solid #f5b301;border-radius:6px;padding:6px 10px;font-weight:700">
-        <option value="-1" selected>${L('Any complet','Año completo')}</option>
-        ${['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map((m,i)=>`<option value="${i}">${m}</option>`).join('')}
+        <option value="-1">${L('Any complet','Año completo')}</option>
+        ${['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map((m,i)=>`<option value="${i}" ${i===new Date().getMonth()?'selected':''}>${m}</option>`).join('')}
       </select>
       <button class="btn" id="arPrint" style="background:#f5b301;color:#0f172a;border-color:#f5b301;font-weight:700">📥 ${L('Descarregar PDF','Descargar PDF')}</button>
       <button class="btn" id="arClose" style="background:#7f1d1d;color:#fff;border-color:#7f1d1d">✖</button>
@@ -9922,8 +9978,8 @@ function openAnnualReport(){
     const bodyClone = back.querySelector('#arBody')?.innerHTML || '';
     const yTitle = back.querySelector('#arYear')?.value || new Date().getFullYear();
     const mSel = back.querySelector('#arMonth');
-    const mVal = mSel && mSel.style.display !== 'none' ? +mSel.value : 0;
-    const mLbl = mVal>0 ? ` · ${['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][mVal-1]}` : '';
+    const mVal = mSel && mSel.style.display !== 'none' ? +mSel.value : -1;
+    const mLbl = mVal>=0 ? ` · ${['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][mVal]}` : '';
     const title = `Facturación${mLbl} · ${yTitle}`;
     const printableHtml = `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
 <style>
@@ -10285,7 +10341,10 @@ function _buildAnnualReport(year, monthFilterIdx){
         // Les compres en bloc s'anoten com a DEBE amb concepte "Compra tasas DGT" (COGS).
         const rawTipo = (e.kind === 'TRAF' && window._effectiveTipo) ? window._effectiveTipo(e) : (e.tipo || 'Otro');
         const rawGrupo = (e.grupo || '').trim();
-        const cat = _normalizeReportCat(rawTipo);
+        const _catRaw = _normalizeReportCat(rawTipo);
+        // 📊 Tráfico: sinónimos DGT agrupados en Obtención / Renovación / Recuperación
+        const _g3 = (e.kind === 'TRAF' && window._trafGroup3) ? (window._trafGroup3(rawTipo) || window._trafGroup3(e.tipo)) : null;
+        const cat = _g3 || _catRaw;
         const grupoLabel = rawGrupo && rawGrupo !== '-' ? _normalizeReportCat(rawGrupo) : (currentLang==='es'?'General':'General');
         // Facturació = servei + tasa (les 2 són ingrés propi en aquest model de negoci)
         const amtServicio = (e.importe||0) - (e.descuento||0);
@@ -10312,7 +10371,7 @@ function _buildAnnualReport(year, monthFilterIdx){
         //   Empresa 2 (cempla · revisiones médicas): sin CSV, todo manual → mantenemos
         //     kind='PRIV' + importe>0 como "entrada normal", Foto/Dup/C.O. como extras.
         //   Ambos respetan la casilla "Contar 0€" (solo aplica en Tráfico).
-        const _catLowFlag = String(cat||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+        const _catLowFlag = String(_catRaw + ' ' + (e.tipo||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
         const _isKnownExtra = /foto/.test(_catLowFlag) || /duplic/.test(_catLowFlag) || /c\.?\s*ofici|certif.*ofici|\bofici/.test(_catLowFlag);
         let _isEntradaReal = false;
         let _isExtraFinal = false;
@@ -10752,7 +10811,8 @@ function _buildAnnualReport(year, monthFilterIdx){
     // Recull tots els conceptes que apareixen (per fer les columnes)
     const allConcepts = new Set();
     grupos.forEach(g => Object.keys(groupConceptData[g]).forEach(c => allConcepts.add(c)));
-    const conceptCols = Array.from(allConcepts).sort();
+    const _ordAR = c => { const i = ['Obtención','Renovación','Recuperación'].indexOf(c); return i < 0 ? 9 : i; };
+    const conceptCols = Array.from(allConcepts).sort((a,b) => _ordAR(a) - _ordAR(b) || a.localeCompare(b));
     html+=`<h4 style="color:#0f172a;font-family:Georgia,serif;border-bottom:1px solid #cbd5e1;padding-bottom:6px">🎯 ${L('Desglossament per grup i tipus','Desglose por grupo y tipo')}</h4>
       <table style="width:100%;border-collapse:collapse;font-family:'Segoe UI',sans-serif;font-size:12px;margin-bottom:18px">
         <thead><tr style="background:#0f172a;color:#f5b301">
