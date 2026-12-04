@@ -69,3 +69,4 @@ Full-stack POS and management application for medical driver-license centers.
 - Dic 2026: casilla 'Mostrar como columna propia en estadísticas' (rule.ownColumn, desmarcada por defecto) → la regla sale como tipo propio en tabla+gráfico Tráfico e Informe anual (restado de su tipo base). Matriz de carnets sigue usando tipo base. Helper window._isOwnColumnLabel.
 - Dic 2026: Desglose profesional (Tráfico) con desplegable 'Grupo' (Todos por defecto); filtra filas y recalcula TOTAL <GRUPO>.
 - Dic 2026: v2.3.8 ya usada por el usuario → versión 2.3.9 (incluye columna propia + filtro grupo).
+- Dic 2026: workflow release ya no falla por versión: sincroniza package.json con el tag (npm version). v2.3.9 falló por orden (push antes del bump).
