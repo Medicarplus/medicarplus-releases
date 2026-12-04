@@ -64,3 +64,4 @@ Full-stack POS and management application for medical driver-license centers.
 - Dic 2026: v2.3.5 ya existía en GitHub → versión subida a 2.3.6 para la release.
 - Dic 2026: Tráfico vista mensual · fila TOTAL del mes siempre visible + día a día plegable (botón 'Ver día a día').
 - Dic 2026: gráficos Tráfico encuadrados (grid minmax(0,..), barras min-width:0, etiquetas con elipsis, sin solapar el número con el título).
+- Dic 2026: v2.3.6 ya existía → versión 2.3.7.
