@@ -66,3 +66,4 @@ Full-stack POS and management application for medical driver-license centers.
 - Dic 2026: gráficos Tráfico encuadrados (grid minmax(0,..), barras min-width:0, etiquetas con elipsis, sin solapar el número con el título).
 - Dic 2026: v2.3.6 ya existía → versión 2.3.7.
 - Dic 2026: v2.3.7 falló (tag creado sobre commit con 2.3.6, antes de Save to Github) → versión 2.3.8.
+- Dic 2026: casilla 'Mostrar como columna propia en estadísticas' (rule.ownColumn, desmarcada por defecto) → la regla sale como tipo propio en tabla+gráfico Tráfico e Informe anual (restado de su tipo base). Matriz de carnets sigue usando tipo base. Helper window._isOwnColumnLabel.

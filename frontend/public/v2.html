@@ -4124,24 +4124,34 @@ function openStats(initialSection){
   //   Las reglas de precio (ej. "Marina +70", "Canje") cuentan dentro de su tipo base.
   const _TRAF_STATS_CATS = ['Obtención','Renovación','Recuperación'];
   const _TRAF_STATS_COLORS = { 'Obtención':'#7ec8ff', 'Renovación':'#fb923c', 'Recuperación':'#22d3ee', 'Otros':'#94a3b8' };
-  function _trafStatsCat(e){
+  function _trafStatsCat(e, ignoreOwn){
     const eff = window._effectiveTipo ? window._effectiveTipo(e) : e.tipo;
+    if(!ignoreOwn && eff && eff !== e.tipo && window._isOwnColumnLabel(eff)) return String(eff).trim();
     return window._trafGroup3(eff) || window._trafGroup3(e.tipo) || 'Otros';
   }
   function _trafDetectedCats(){
     let src = {};
     try{ src = (JSON.parse(localStorage.getItem(KEYS['trafic']))||{}).byDate || {} }catch(e){ src = {} }
     let hasOtros = false;
+    const own = new Set();
     for(const iso of Object.keys(src)){
       for(const e of (src[iso] || [])){
         if(!e || e.kind !== 'TRAF' || e.retorno) continue;
-        if(_trafStatsCat(e) === 'Otros'){ hasOtros = true; break; }
+        const c = _trafStatsCat(e);
+        if(c === 'Otros') hasOtros = true;
+        else if(!_TRAF_STATS_CATS.includes(c)) own.add(c);
       }
-      if(hasOtros) break;
     }
-    return hasOtros ? [..._TRAF_STATS_CATS, 'Otros'] : [..._TRAF_STATS_CATS];
+    _TRAF_OWN_CATS = Array.from(own).sort((a,b) => a.localeCompare(b));
+    return [..._TRAF_STATS_CATS, ..._TRAF_OWN_CATS, ...(hasOtros ? ['Otros'] : [])];
   }
-  function _trafColorFor(cat){ return _TRAF_STATS_COLORS[cat] || '#94a3b8'; }
+  let _TRAF_OWN_CATS = [];
+  const _TRAF_OWN_PALETTE = ['#a78bfa','#f472b6','#facc15','#34d399','#f87171','#60a5fa'];
+  function _trafColorFor(cat){
+    if(_TRAF_STATS_COLORS[cat]) return _TRAF_STATS_COLORS[cat];
+    const i = _TRAF_OWN_CATS.indexOf(cat);
+    return i >= 0 ? _TRAF_OWN_PALETTE[i % _TRAF_OWN_PALETTE.length] : '#94a3b8';
+  }
   // Compatibilitat amb codi existent
   const TRAF_CATS = _trafDetectedCats();
   const TRAF_COLORS = TRAF_CATS.reduce((o,c) => { o[c] = _trafColorFor(c, TRAF_CATS); return o; }, {});
@@ -4287,7 +4297,7 @@ function openStats(initialSection){
       const gk = `${d.tipo}||${d.grupo}`;
       d.variantCount = d.customLabel ? 1 : (groupPrices[gk] ? groupPrices[gk].size : 1);
     });
-    const _ord = t => { const i = [..._TRAF_STATS_CATS, 'Otros'].indexOf(t); return i < 0 ? 99 : i; };
+    const _ord = t => { const i = [..._TRAF_STATS_CATS, ..._TRAF_OWN_CATS, 'Otros'].indexOf(t); return i < 0 ? 99 : i; };
     return Object.values(detailMap)
       .sort((a,b) => _ord(a.tipo) - _ord(b.tipo) || a.grupo.localeCompare(b.grupo) || b.precio - a.precio || a.customLabel.localeCompare(b.customLabel));
   }
@@ -4462,7 +4472,7 @@ function openStats(initialSection){
           const grp = window._normalizeGrupo ? window._normalizeGrupo(e.grupo) : String(e.grupo||'').trim();
           if(grp !== 'Conducción') continue;
           // Solo los 3 tipos pedidos
-          const baseType = _trafStatsCat(e);
+          const baseType = _trafStatsCat(e, true);
           if(!_TRAF_LICENSE_TYPES.includes(baseType)) continue;
           // Extraer clase + pro/normal del CSV nuevo
           const info = _trafExtractLicenseInfo(e);
@@ -7743,6 +7753,7 @@ window._saveTariffRules = function(rules){
       importeMax: (r.importeMax != null && r.importeMax !== '') ? +r.importeMax : null,
       resultado: String(r.resultado||'').trim(),
       notes: String(r.notes||'').trim(),
+      ownColumn: !!r.ownColumn,
     }));
     localStorage.setItem('caja.tarifas.rules.v1', JSON.stringify(clean));
     return true;
@@ -7854,6 +7865,13 @@ window._canonGrupo = function(raw){
 };
 // 📊 Estadísticas · agrupa sinónimos DGT (es/ca) en 3 tipos: Obtención, Renovación, Recuperación.
 //   Solo afecta a las estadísticas; el panel principal muestra el nombre original del CSV.
+// ☑ Reglas de precio marcadas «columna propia» → salen como tipo aparte en estadísticas
+window._isOwnColumnLabel = function(label){
+  if(!label) return false;
+  const n = x => String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  const t = n(label);
+  return (window._getTariffRules() || []).some(r => r && r.ownColumn && n(r.resultado) === t);
+};
 window._trafGroup3 = function(raw){
   const lc = String(raw||'').split(',')[0].trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   if(!lc) return null;
@@ -10338,7 +10356,8 @@ function _buildAnnualReport(year, monthFilterIdx){
         const _catRaw = _normalizeReportCat(rawTipo);
         // 📊 Tráfico: sinónimos DGT agrupados en Obtención / Renovación / Recuperación
         const _g3 = (e.kind === 'TRAF' && window._trafGroup3) ? (window._trafGroup3(rawTipo) || window._trafGroup3(e.tipo)) : null;
-        const cat = _g3 || _catRaw;
+        const _own = e.kind === 'TRAF' && window._isOwnColumnLabel && rawTipo !== e.tipo && window._isOwnColumnLabel(rawTipo);
+        const cat = _own ? String(rawTipo).trim() : (_g3 || _catRaw);
         const grupoLabel = rawGrupo && rawGrupo !== '-' ? _normalizeReportCat(rawGrupo) : (currentLang==='es'?'General':'General');
         // Facturació = servei + tasa (les 2 són ingrés propi en aquest model de negoci)
         const amtServicio = (e.importe||0) - (e.descuento||0);
@@ -10429,7 +10448,7 @@ function _buildAnnualReport(year, monthFilterIdx){
         if(amtTotal > 0){ gc.count += 1; }  // 🔧 FIX: solo cuenta uds con importe>0
         gc.total += amtTotal;
         // 🏷️ Precio configurado (regla: "Canje", "Marina +70"…) · se desglosa dentro de su tipo
-        if(_g3){
+        if(_g3 && !_own){
           const _nl = x => String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
           if(rawTipo && _nl(rawTipo) !== _nl(e.tipo) && _nl(rawTipo) !== _nl(_g3)){
             const _lb = String(rawTipo).trim();
@@ -10709,6 +10728,7 @@ function _buildAnnualReport(year, monthFilterIdx){
     let catConceptsMap = {};   // categoría → [ [concepto, total, count, entries[]], ... ]
     if(isEmp1){
       const _catIng = (raw) => {
+        if(window._isOwnColumnLabel && window._isOwnColumnLabel(raw)) return 'Tráfico';
         const s = String(raw||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
         if(/foto/.test(s)) return 'Fotos';
         if(/duplic/.test(s)) return 'Duplicado';
@@ -18958,6 +18978,10 @@ function openTariffsEditor(){
         </div>
         <button data-testid="tariff-delete-${idx}" type="button" data-action="delete" style="padding:9px 12px;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;border-radius:6px;cursor:pointer;font-family:Georgia,serif;font-size:12px;height:36px">🗑 ${L('Eliminar','Eliminar')}</button>
       </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;cursor:pointer;font-size:12px;color:#cbd5e1;line-height:1.45">
+        <input data-testid="tariff-owncol-${idx}" type="checkbox" data-field="ownColumn" ${r.ownColumn ? 'checked' : ''} style="margin-top:2px;width:15px;height:15px;accent-color:#14b8a6;cursor:pointer">
+        <span><b>${L('Mostrar com a columna pròpia a les estadístiques','Mostrar como columna propia en estadísticas')}</b><br><span style="color:#64748b;font-size:11px">${L('Sortirà apart a la taula principal i al gràfic de Trànsit i a l\'Informe anual (es resta del seu tipus). Desmarcat: només surt al desglossament final.','Saldrá aparte en la tabla principal y el gráfico de Tráfico y en el Informe anual (se resta de su tipo). Desmarcado: solo sale en el desglose final.')}</span></span>
+      </label>
     </div>`;
   };
   const render = () => {
@@ -18975,6 +18999,7 @@ function openTariffsEditor(){
         const idx = parseInt(row.dataset.idx, 10);
         const field = e.target.dataset.field;
         let v = e.target.value;
+        if(field === 'ownColumn'){ rules[idx].ownColumn = !!e.target.checked; return; }
         if(field === 'tipos' || field === 'grupos'){
           rules[idx][field] = v.split(/[,;]/).map(s => s.trim()).filter(Boolean);
         } else if(field === 'importeExacto' || field === 'importeMin' || field === 'importeMax'){
@@ -19021,7 +19046,7 @@ function openTariffsEditor(){
     rules.push({
       id: 'r-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),
       tipos: [], grupos: [], importeExacto: null, importeMin: null, importeMax: null,
-      resultado: '',
+      resultado: '', ownColumn: false,
     });
     render();
     // Focus el nou camp «resultat»
