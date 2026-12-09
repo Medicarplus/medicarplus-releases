@@ -70,3 +70,12 @@ Full-stack POS and management application for medical driver-license centers.
 - Dic 2026: Desglose profesional (Tráfico) con desplegable 'Grupo' (Todos por defecto); filtra filas y recalcula TOTAL <GRUPO>.
 - Dic 2026: v2.3.8 ya usada por el usuario → versión 2.3.9 (incluye columna propia + filtro grupo).
 - Dic 2026: workflow release ya no falla por versión: sincroniza package.json con el tag (npm version). v2.3.9 falló por orden (push antes del bump).
+
+## Dic 2026 · Revisión pagos/suscripciones (Stripe)
+- Fix API Stripe nueva (2025-03+ / SDK 14.4.1 clover): current_period_end en items (`_sub_period_end`), subscription de factura en parent.subscription_details (`_invoice_sub_id`).
+- Fix rama `invoice.paid` duplicada (la 2ª era inalcanzable) → ahora invoice.paid registra pago Y alarga licencia.
+- Licencia = fin de periodo + 7 días de margen (LICENSE_GRACE_DAYS). Cobro recuperado tras caducar reactiva la misma licencia (sin email de alta ni recompensa doble).
+- /api/licenses/verify ya no rechaza por exp del JWT: manda expires_at de la BD. Cliente (pollAutoUpgrade) sustituye en silencio la clave renovada (misma jti) y recarga si estaba caducada.
+- IVA 21% INCLUIDO: TaxRate get-or-create (metadata medicar_iva21_inclusive) en line_items de Checkout y en InvoiceItems SMS → factura muestra base + IVA.
+- Test: backend/tests/test_subscription_renewal_flow.py (17/17, simulado, sin Stripe real).
+- Pendiente usuario (cuenta live): Dashboard Stripe → emails a clientes (pagos correctos + facturas), datos fiscales emisor en facturas, Customer Portal activado, Smart Retries, webhook con eventos checkout.session.completed, invoice.paid, invoice.payment_failed, customer.subscription.updated/deleted, claves live + Price IDs.

@@ -60,6 +60,40 @@ def _subscriptions_configured() -> dict:
     return result
 
 
+# ---------------------------------------------------------------------------
+# IVA 21% INCLUIDO · los precios ya lo llevan; la factura muestra base + IVA
+# ---------------------------------------------------------------------------
+_IVA_META_KEY = "medicar_iva21_inclusive"
+_iva_rate_cache: dict = {}
+
+
+def _get_iva_tax_rate_id() -> Optional[str]:
+    """Busca (o crea una sola vez) el TaxRate IVA 21% incluido en la cuenta Stripe activa."""
+    key = stripe_sdk.api_key or ""
+    if _iva_rate_cache.get(key):
+        return _iva_rate_cache[key]
+    try:
+        for tr in stripe_sdk.TaxRate.list(active=True, limit=100).auto_paging_iter():
+            if (tr.get("metadata") or {}).get(_IVA_META_KEY) == "1":
+                _iva_rate_cache[key] = tr.id
+                return tr.id
+        tr = stripe_sdk.TaxRate.create(
+            display_name="IVA",
+            description="IVA 21% España (incluido en el precio)",
+            percentage=21.0,
+            inclusive=True,
+            country="ES",
+            jurisdiction="ES",
+            tax_type="vat",
+            metadata={_IVA_META_KEY: "1"},
+        )
+        _iva_rate_cache[key] = tr.id
+        return tr.id
+    except stripe_sdk.error.StripeError as e:
+        logger.error("No se pudo obtener/crear el TaxRate IVA 21%%: %s", e)
+        return None
+
+
 # ===========================================================================
 # ONE-OFF CHECKOUT (llegat — via emergentintegrations)
 # ===========================================================================
@@ -255,11 +289,15 @@ async def create_subscription(body: CreateSubscriptionBody, request: Request):
         except Exception as ex:  # noqa: BLE001
             logger.warning("Referral pre-flight check failed: %s", ex)
 
+    iva_rate_id = _get_iva_tax_rate_id()
+    if not iva_rate_id:
+        raise HTTPException(status_code=502, detail="No se pudo preparar el IVA de la factura. Inténtalo de nuevo en unos minutos.")
     try:
         checkout_kwargs = dict(
             mode="subscription",
             payment_method_types=["card"],
-            line_items=[{"price": price_id, "quantity": 1}],
+            # IVA 21% incluido → se mantiene en todas las renovaciones (va ligado al item)
+            line_items=[{"price": price_id, "quantity": 1, "tax_rates": [iva_rate_id]}],
             customer_email=body.customer_email,
             success_url=success_url,
             cancel_url=cancel_url,

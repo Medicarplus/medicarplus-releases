@@ -398,6 +398,40 @@ _SUBSCRIPTION_EVENTS = {
 }
 
 
+# 🕒 Margen tras un cobro fallido: el programa sigue funcionando 7 días después del fin de periodo
+LICENSE_GRACE_DAYS = 7
+
+
+def _sub_period_end(sub) -> int | None:
+    """Fin del periodo actual. API Stripe ≥2025-03 lo mueve de la suscripción a sus items."""
+    pe = sub.get("current_period_end")
+    if pe:
+        return int(pe)
+    items = ((sub.get("items") or {}).get("data") or [])
+    ends = [int(i.get("current_period_end")) for i in items if i.get("current_period_end")]
+    return max(ends) if ends else None
+
+
+def _invoice_sub_id(inv) -> str | None:
+    """ID de suscripción de una factura (formato antiguo y nuevo de la API de Stripe)."""
+    sid = inv.get("subscription")
+    if isinstance(sid, dict):
+        sid = sid.get("id")
+    if sid:
+        return sid
+    det = ((inv.get("parent") or {}).get("subscription_details") or {})
+    sid = det.get("subscription")
+    if isinstance(sid, dict):
+        sid = sid.get("id")
+    if sid:
+        return sid
+    for ln in ((inv.get("lines") or {}).get("data") or []):
+        d = ((ln.get("parent") or {}).get("subscription_item_details") or {})
+        if d.get("subscription"):
+            return d.get("subscription")
+    return None
+
+
 async def _sync_license_from_subscription(sub: dict, install_id: str | None,
                                           package_id: str | None, client_email: str | None,
                                           company_name: str | None,
@@ -434,8 +468,10 @@ async def _sync_license_from_subscription(sub: dict, install_id: str | None,
     plan_key = package_id or "STD_ANY"
     plan_family = "PREMIUM" if plan_key.startswith("PREMIUM") else "STD"
     sub_status = sub.get("status", "unknown")
-    period_end = sub.get("current_period_end")
-    expires_at = _dt.fromtimestamp(period_end, tz=_tz.utc) if period_end else None
+    period_end = _sub_period_end(sub)
+    # La licencia vale hasta fin de periodo + margen (cobro de renovación / reintentos de Stripe)
+    from datetime import timedelta as _td
+    expires_at = (_dt.fromtimestamp(period_end, tz=_tz.utc) + _td(days=LICENSE_GRACE_DAYS)) if period_end else None
 
     # Guarda/actualitza la subscripció al seu registre propi
     await db.subscriptions.update_one(
@@ -463,6 +499,12 @@ async def _sync_license_from_subscription(sub: dict, install_id: str | None,
         existing = await db.licenses.find_one({
             "install_id": install_id, "status": "active"
         })
+        if not existing:
+            # Cobro recuperado tras caducar → reactivamos la MISMA licencia (sin email de alta ni recompensa doble)
+            existing = await db.licenses.find_one(
+                {"stripe_subscription_id": sub["id"], "status": "expired"},
+                sort=[("created_at", -1)],
+            )
         license_id = existing["id"] if existing else str(_uuid.uuid4())
 
         secret = os.environ.get("LICENSE_SECRET", "")
@@ -563,6 +605,10 @@ async def _sync_license_from_subscription(sub: dict, install_id: str | None,
                             prev_plan, new_plan, client_email, install_id)
                 return
             # No canvi de pla → simple $set (renovació, canvi de període…)
+            doc["created_at"] = existing.get("created_at") or doc["created_at"]
+            for _keep in ("referral_code", "hwid_lock", "linked_hwids", "linked_install_ids", "verify_count"):
+                if existing.get(_keep) is not None:
+                    doc[_keep] = existing[_keep]
             await db.licenses.update_one({"id": license_id}, {"$set": doc})
             # 🔕 REGLA DEL DUEÑO: cliente NO recibe email en renovaciones mensuales/anuales.
             # Stripe envía automáticamente la factura al email del cliente al cobrar.
@@ -707,7 +753,7 @@ async def stripe_webhook(request: _FastReq):
             elif etype == "invoice.paid":
                 # 💰 Actualiza payment tracking en tiempo real (banner verde en el admin)
                 inv = data
-                sub_id = inv.get("subscription")
+                sub_id = _invoice_sub_id(inv)
                 # Para one-off invoices (SMS metered) no hay `subscription` → buscar por customer
                 inv_metadata = inv.get("metadata") or {}
                 invoice_kind = inv_metadata.get("kind")  # 'sms_metered' o None (subscription)
@@ -813,10 +859,26 @@ async def stripe_webhook(request: _FastReq):
                             logger.warning(f"[stripe] admin notification feed (recovered) error: {ex_notif}")
                 except Exception as ex:
                     logger.warning(f"[stripe] invoice.paid tracking failed: {ex}")
+                # 🔁 Renovación cobrada → alarga la licencia hasta el nuevo fin de periodo
+                if sub_id:
+                    try:
+                        _stripe_sdk.api_key = api_key
+                        sub = _stripe_sdk.Subscription.retrieve(sub_id)
+                        md = sub.get("metadata", {}) or {}
+                        await _sync_license_from_subscription(
+                            sub,
+                            install_id=md.get("install_id"),
+                            package_id=md.get("package_id"),
+                            client_email=md.get("customer_email"),
+                            company_name=md.get("company_name"),
+                            referred_by=md.get("referred_by") or md.get("referral_code"),
+                        )
+                    except Exception as ex_sync:
+                        logger.warning(f"[stripe] invoice.paid license sync failed: {ex_sync}")
             elif etype == "invoice.payment_failed":
                 # Cobrament fallit → NO revoquem llicència (Stripe farà retries automàtics
                 # durant ~3 setmanes). Marquem payment_health=red y guardem el intent fallido.
-                sub_id = data.get("subscription")
+                sub_id = _invoice_sub_id(data)
                 if sub_id:
                     _stripe_sdk.api_key = api_key
                     sub = _stripe_sdk.Subscription.retrieve(sub_id)
@@ -995,7 +1057,7 @@ async def stripe_webhook(request: _FastReq):
                             if cust_email_notif and lic_cancel and not lic_cancel.get("cancel_email_sent"):
                                 # Fecha "hasta cuando tiene acceso" = current_period_end si aún queda
                                 access_until_dt = None
-                                cpe = sub.get("current_period_end")
+                                cpe = _sub_period_end(sub)
                                 if cpe:
                                     try:
                                         access_until_dt = datetime.fromtimestamp(int(cpe), tz=timezone.utc)
@@ -1053,26 +1115,6 @@ async def stripe_webhook(request: _FastReq):
                             )
                 except Exception as ex_sub_notif:
                     logger.warning(f"[stripe] subscription notif error: {ex_sub_notif}")
-            elif etype == "invoice.paid":
-                # També re-sincronitza la llicència + factura SMS pendents del mes anterior
-                sub_id = data.get("subscription")
-                if sub_id:
-                    _stripe_sdk.api_key = api_key
-                    sub = _stripe_sdk.Subscription.retrieve(sub_id)
-                    md = sub.get("metadata", {}) or {}
-                    install_id_paid = md.get("install_id")
-                    await _sync_license_from_subscription(
-                        sub,
-                        install_id=install_id_paid,
-                        package_id=md.get("package_id"),
-                        client_email=md.get("customer_email"),
-                        company_name=md.get("company_name"),
-                        referred_by=md.get("referred_by") or md.get("referral_code"),
-                    )
-                    # 💰 SMS BILLING · Los SMS se facturan MENSUALMENTE vía cron
-                    # (services/sms_monthly_billing.py · día 1 de cada mes) para que los
-                    # clientes anuales no acumulen 12 meses de SMS. Aquí no adjuntamos nada.
-                    logger.info(f"[sms_billing] invoice.paid received · SMS billing handled by monthly cron, not attached to this invoice")
         except Exception as e:
             logger.exception("Error handling subscription webhook: %s", e)
         return {"received": True, "event_type": etype, "handled": "subscription"}

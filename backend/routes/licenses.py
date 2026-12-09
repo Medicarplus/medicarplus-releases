@@ -711,7 +711,9 @@ def build_router(db: AsyncIOMotorDatabase, limiter=None) -> APIRouter:
                 _secret(),
                 algorithms=[JWT_ALG],
                 issuer=_issuer(),
-                options={"require": ["iss", "jti", "iat"]},
+                # La caducidad manda la BD (expires_at): así una suscripción renovada sigue
+                # valiendo aunque el cliente aún tenga la clave del mes anterior.
+                options={"require": ["iss", "jti", "iat"], "verify_exp": False},
             )
         except jwt.ExpiredSignatureError:
             return LicenseVerifyResponse(

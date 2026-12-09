@@ -108,6 +108,14 @@ async def bill_pending_sms_for_subscription(
                 "kind": "sms_metered",
             },
         )
+        # IVA 21% incluido (misma política que la cuota) → la factura muestra base + IVA
+        try:
+            from routes.payments import _get_iva_tax_rate_id
+            _iva = _get_iva_tax_rate_id()
+            if _iva:
+                item_kwargs["tax_rates"] = [_iva]
+        except Exception as _iva_err:  # noqa: BLE001
+            logger.warning(f"[sms_billing] IVA tax rate not applied: {_iva_err}")
         if mode == "attach_next":
             # Adjunta a la subscripció → la propera factura la inclourà
             item_kwargs["subscription"] = subscription_id

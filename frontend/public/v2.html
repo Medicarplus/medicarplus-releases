@@ -19605,6 +19605,20 @@ setTimeout(()=>{
     const localPlan = String(lic.plan || localPayload.plan || '').toUpperCase();
     const remotePlan = String(data.plan || remotePayload.plan || '').toUpperCase();
 
+    // Cas 0: mateixa jti però clau renovada (suscripción cobrada → nueva fecha) → actualiza en silencio
+    if(localJti && remoteJti && localJti === remoteJti && data.license_key !== lic.key
+       && (remotePayload.exp || 0) > (localPayload.exp || 0) && !isMaster){
+      const wasExpired = !!(localPayload.exp && localPayload.exp*1000 < Date.now());
+      lic.key = data.license_key;
+      lic.type = 'JWT';
+      if(remotePlan) lic.plan = remotePlan;
+      lic.expires = remotePayload.exp ? new Date(remotePayload.exp*1000).toLocaleDateString('es-ES') : (lic.expires||'—');
+      lic.expTs = remotePayload.exp ? remotePayload.exp*1000 : (lic.expTs||null);
+      saveLocalLic(lic);
+      try{ localStorage.setItem('caja.license.lastcheck.v1', String(Date.now())); }catch(e){}
+      if(wasExpired){ toast('✓ Suscripción renovada · reiniciando…', 2500); setTimeout(()=>location.reload(), 1500); }
+      return;
+    }
     // Cas 1: mateixa jti → cap canvi
     if(localJti && remoteJti && localJti === remoteJti){
       // Si el pla local no coincideix amb el remot (ex: el webhook ha actualitzat), corregim-ho localment
