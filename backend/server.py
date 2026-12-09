@@ -702,6 +702,7 @@ async def _sync_license_from_subscription(sub: dict, install_id: str | None,
 
 
 @app.post("/api/webhook/stripe")
+@app.post("/api/stripe/webhook")  # misma lógica · ruta estándar de Stripe/Emergent
 async def stripe_webhook(request: _FastReq):
     api_key = os.environ.get("STRIPE_API_KEY", "").strip()
     if not api_key:
