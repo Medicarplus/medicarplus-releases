@@ -104,10 +104,12 @@ const FeatureModal = ({ feature, onClose }) => {
   );
 };
 
-const PriceCard = ({ plan, monthlyPrice, annualPrice, period, features, highlighted, ctaHref, packageId, apiBase }) => {
+const eur = (n) => Number(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const PriceCard = ({ plan, tagline, monthlyPrice, annualPrice, period, features, highlighted, ctaHref, packageId, apiBase }) => {
   const price = period === "annual" ? annualPrice : monthlyPrice;
   const suffix = period === "annual" ? "/año" : "/mes";
-  const savings = period === "annual"
+  const savings = period === "annual" && monthlyPrice > 0
     ? (monthlyPrice * 12 - annualPrice).toFixed(2)
     : null;
   const isTrial = plan === "Trial";
@@ -161,6 +163,8 @@ const PriceCard = ({ plan, monthlyPrice, annualPrice, period, features, highligh
         color: highlighted ? "#0f172a" : C.text,
         boxShadow: highlighted ? "0 20px 50px rgba(245,179,1,.25)" : "none",
         transform: highlighted ? "scale(1.03)" : "none",
+        display: "flex",
+        flexDirection: "column",
       }}
       data-testid={`price-card-${plan.toLowerCase()}`}
     >
@@ -195,12 +199,26 @@ const PriceCard = ({ plan, monthlyPrice, annualPrice, period, features, highligh
       >
         {plan}
       </h3>
-      <div style={{ margin: "18px 0 6px" }}>
-        <span style={{ fontSize: 46, fontWeight: 700, fontFamily: "Georgia, serif" }}>
-          {price.toFixed(2)}
-        </span>
-        <span style={{ fontSize: 20, fontWeight: 600 }}> €</span>
-        <span style={{ fontSize: 14, opacity: 0.75, marginLeft: 4 }}>{suffix}</span>
+      {tagline && (
+        <div style={{ fontSize: 13, marginTop: 6, opacity: highlighted ? 0.85 : 0.7 }} data-testid={`price-tagline-${plan.toLowerCase()}`}>
+          {tagline}
+        </div>
+      )}
+      <div style={{ margin: "18px 0 2px" }}>
+        {isTrial ? (
+          <span style={{ fontSize: 46, fontWeight: 700, fontFamily: "Georgia, serif" }}>Gratis</span>
+        ) : (
+          <>
+            <span style={{ fontSize: 46, fontWeight: 700, fontFamily: "Georgia, serif" }} data-testid={`price-amount-${plan.toLowerCase()}`}>
+              {eur(price)}
+            </span>
+            <span style={{ fontSize: 20, fontWeight: 600 }}> €</span>
+            <span style={{ fontSize: 14, opacity: 0.75, marginLeft: 4 }}>{suffix}</span>
+          </>
+        )}
+      </div>
+      <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 6 }}>
+        {isTrial ? "60 días completos · sin tarjeta" : period === "annual" ? `IVA incluido · equivale a ${eur(annualPrice / 12)} €/mes` : "IVA incluido · sin permanencia"}
       </div>
       {savings && (
         <div
@@ -211,7 +229,7 @@ const PriceCard = ({ plan, monthlyPrice, annualPrice, period, features, highligh
             marginBottom: 8,
           }}
         >
-          Ahorra {savings} € · Equivale a 2 meses gratis
+          Ahorras {eur(savings)} € al año · 2 meses gratis
         </div>
       )}
       <ul
@@ -221,6 +239,7 @@ const PriceCard = ({ plan, monthlyPrice, annualPrice, period, features, highligh
           margin: "20px 0 24px",
           fontSize: 14,
           lineHeight: 1.9,
+          flex: 1,
         }}
       >
         {features.map((f, i) => (
@@ -1000,7 +1019,7 @@ export default function LandingPage() {
               Retención IRPF configurable por empresa (7% autónomos nuevos, 15% general, 19%
               capital). Cálculos trimestrales listos para Hacienda.
             </Feature>
-            <Feature icon="🔍" title="Auditoría inteligente" mockup={MOCKUP_AUD} onOpen={setOpenFeature}>
+            <Feature icon="🔍" title="Auditoría inteligente · Premium" mockup={MOCKUP_AUD} onOpen={setOpenFeature}>
               Detecta errores (importes 0€, duplicados de grupo, discrepancias efectivo/tarjeta) con
               filtros por categoría. Nunca más un cuadre erróneo.
             </Feature>
@@ -1143,6 +1162,7 @@ export default function LandingPage() {
             {/* TRIAL */}
             <PriceCard
               plan="Trial"
+              tagline="Pruébalo todo, sin compromiso"
               monthlyPrice={0}
               annualPrice={0}
               period={period}
@@ -1150,7 +1170,7 @@ export default function LandingPage() {
               ctaHref="/request-license?plan=TRIAL"
               features={[
                 "Programa completo 60 días",
-                "Todas las características",
+                "Todo lo de Premium incluido (también la Auditoría)",
                 "Sin tarjeta de crédito",
                 "Soporte por email",
                 "Sin límites durante la prueba",
@@ -1160,6 +1180,7 @@ export default function LandingPage() {
             {/* STANDARD */}
             <PriceCard
               plan="Standard"
+              tagline="Para llevar la caja y el tráfico de tu centro"
               monthlyPrice={29.9}
               annualPrice={299.9}
               period={period}
@@ -1169,7 +1190,7 @@ export default function LandingPage() {
               features={[
                 "Importación DGT ilimitada",
                 "Contabilidad IRPF completa",
-                "Auditoría y filtros",
+                "Filtros y búsqueda rápida",
                 "Reserva de cambio",
                 "1 usuario",
                 "Soporte por email (48h)",
@@ -1181,6 +1202,7 @@ export default function LandingPage() {
             {/* PREMIUM */}
             <PriceCard
               plan="Premium"
+              tagline="Para centros que quieren automatizarlo todo"
               monthlyPrice={39.9}
               annualPrice={399.9}
               period={period}
@@ -1190,6 +1212,7 @@ export default function LandingPage() {
               ctaHref={`/request-license?plan=PREMIUM&period=${period}`}
               features={[
                 "Todo lo de Standard",
+                "Auditoría: detecta duplicados y cobros a 0 €",
                 "Hasta 2 usuarios simultáneos",
                 "SMS + WhatsApp automáticos",
                 "Recordatorios DGT clientes",
@@ -1232,12 +1255,27 @@ export default function LandingPage() {
               textAlign: "center",
             }}
           >
-            <div style={{ color: C.gold, fontWeight: 700, marginBottom: 8 }}>
-              💳 Formas de pago aceptadas
+            <div
+              data-testid="pricing-trust-strip"
+              style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 18, textAlign: "left" }}
+            >
+              {[
+                ["🔒", "Pago seguro", "Tarjeta procesada por Stripe. Nunca guardamos tus datos bancarios."],
+                ["🧾", "Factura con IVA", "Te llega por email en cada cobro, lista para tu gestor."],
+                ["🔁", "Renovación automática", "Sin permanencia. Se renueva solo y sin cortes en tu trabajo."],
+                ["✋", "Cancela cuando quieras", "Desde «Gestionar suscripción», en dos clics y sin llamadas."],
+              ].map(([ic, t, d]) => (
+                <div key={t} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <div style={{ fontSize: 22, lineHeight: 1 }}>{ic}</div>
+                  <div>
+                    <div style={{ color: C.gold, fontWeight: 700, fontSize: 14 }}>{t}</div>
+                    <div style={{ color: C.textDim, fontSize: 13, lineHeight: 1.5, marginTop: 2 }}>{d}</div>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div style={{ color: C.textDim, fontSize: 14 }}>
-              Tarjeta de crédito/débito (Stripe seguro) · Transferencia bancaria · Bizum (consultar)
-              · IVA incluido en todos los precios · Factura profesional al instante
+            <div style={{ color: C.textDim, fontSize: 12, marginTop: 16, opacity: 0.8 }}>
+              ¿Prefieres pagar por transferencia bancaria o Bizum? También es posible: elige «O paga por transferencia» en tu plan.
             </div>
           </div>
         </div>
