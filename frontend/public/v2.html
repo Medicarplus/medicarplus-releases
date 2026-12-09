@@ -12758,6 +12758,55 @@ function computeAudit(dateFrom,dateTo){
   clientsList.__lookbackMonths = AUDIT_LOOKBACK_MONTHS;
   return clientsList;
 }
+// 🔎 Auditoría · ventana del día encima de la auditoría (no la cierra) con la ficha clicada remarcada
+window._auditDayPopup = function(date, idx){
+  const list = (state.byDate[date] || []);
+  const dLabel = new Date(date+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  const rows = list.map((e,i) => {
+    const hit = i === idx;
+    const isDh = e.kind === 'DH';
+    const imp = +e.importe || 0, tsa = +e.tasa || 0;
+    const dni = (e.dni||'').toString().trim().toUpperCase();
+    const st = hit ? 'background:rgba(245,179,1,.18);outline:2px solid #f5b301;outline-offset:-2px' : ((!isDh && imp===0 && tsa===0) ? 'background:rgba(255,150,160,.07)' : '');
+    return `<tr ${hit?'data-audit-hit="1" data-testid="audit-day-hit"':''} style="${st}">
+      <td style="color:#64748b">${i+1}</td>
+      <td><span class="tag ${isDh?(e.tipo==='HABER'?'haber':'debe'):''}">${escapeHtml(e.tipo||'-')}</span></td>
+      <td>${isDh?'—':escapeHtml(e.grupo||'—')}</td>
+      <td>${hit?'<b style="color:#f5b301">👉 ':''}${escapeHtml(e.nombre||e.concepto||'(sin nombre)')}${hit?'</b>':''}${dni?`<div style="font-family:Consolas,Menlo,monospace;font-size:10px;color:#a5b4fc">🪪 ${escapeHtml(dni)}</div>`:''}</td>
+      <td class="num" style="${imp===0&&!isDh?'color:#fca5a5':''}">${fmt(imp)}</td>
+      <td class="num">${e.descuento?fmt(+e.descuento):'—'}</td>
+      <td class="num">${tsa?fmt(tsa):'—'}</td>
+      <td>${escapeHtml(e.fp||'-')}</td>
+    </tr>`;
+  }).join('');
+  const pop = document.createElement('div');
+  pop.className = 'modal-back audit-day-pop';
+  pop.style.zIndex = '100000';
+  pop.innerHTML = `<div class="modal" data-testid="audit-day-popup" style="max-width:1000px;width:94vw;max-height:86vh;display:flex;flex-direction:column">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+      <div>
+        <h3 style="color:#f5b301;margin:0">📅 ${dLabel.charAt(0).toUpperCase()+dLabel.slice(1)}</h3>
+        <div class="small" style="color:#94a3b8;margin-top:4px">${list.length} entrada${list.length===1?'':'s'} · la ficha que has clicado sale <b style="color:#f5b301">remarcada en amarillo</b></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="ghost" data-testid="audit-day-goto" data-goto>↪ Ir a este día en la caja</button>
+        <button class="primary" data-testid="audit-day-back" data-close>← Volver a la auditoría</button>
+      </div>
+    </div>
+    <div style="overflow:auto;flex:1;border:1px solid #2a3040;border-radius:8px">
+      <table style="width:100%;font-size:12.5px"><thead><tr><th>#</th><th>Tipo</th><th>Grupo</th><th>Nombre / concepto</th><th class="num">Importe</th><th class="num">Dto</th><th class="num">Tasa</th><th>FP</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:20px">Este día no tiene entradas.</td></tr>'}</tbody></table>
+    </div>
+  </div>`;
+  document.body.appendChild(pop);
+  const close = () => pop.remove();
+  pop.querySelector('[data-close]').onclick = close;
+  pop.addEventListener('click', ev => { if(ev.target === pop) close(); });
+  pop.querySelector('[data-goto]').onclick = () => { document.querySelectorAll('.modal-back').forEach(m => m.remove()); setDate(date); };
+  const onKey = ev => { if(ev.key === 'Escape' && document.body.contains(pop)){ ev.stopPropagation(); close(); document.removeEventListener('keydown', onKey, true); } };
+  document.addEventListener('keydown', onKey, true);
+  setTimeout(() => { const h = pop.querySelector('[data-audit-hit]'); if(h) h.scrollIntoView({block:'center'}); }, 50);
+};
 $('#btnAudit').onclick=()=>{
   // Default range: solo hoy (l'usuari amplia amb els botons Hoy/1 mes/etc.)
   const today=isoToday();
@@ -12903,7 +12952,7 @@ $('#btnAudit').onclick=()=>{
         const bg = isPrev ? 'background:rgba(100,116,139,.10);opacity:.75' : (isZero?'background:rgba(255,150,160,.12)':(inDupGroup?'background:rgba(234,88,12,.10)':(isDh?'background:rgba(90,169,255,.08)':'')));
         const label=isDh?`<span class="tag ${e.tipo==='HABER'?'haber':'debe'}">${e.tipo}</span>`:`<span class="tag">${e.tipo||'-'}</span>`;
         const grupoBadge=isDh?'—':`<span class="pill" style="background:${inDupGroup?'#5e2e10':'#1f2937'};color:${inDupGroup?'#fed7aa':'#cbd5e1'};padding:2px 8px;font-size:11px">${escapeHtml(e.grupo||'—')}</span>`;
-        const goto=`onclick="event.stopPropagation();document.querySelector('.modal-back').remove();setDate('${date}')" style="cursor:pointer;${bg}"`;
+        const goto=`onclick="event.stopPropagation();_auditDayPopup('${date}',${(state.byDate[date]||[]).indexOf(e)})" title="Ver este día sin salir de la auditoría" style="cursor:pointer;${bg}"`;
         const flag = isPrev ? '📅 Previa (fuera del rango)' : (isZero?'⚠️ 0€':(inDupGroup?'🔴 MISMO GRUPO':(isDh?'💰 D/H':'')));
         const dateCol = isPrev ? `<span style="color:#94a3b8">${date.split('-').reverse().join('/')}</span>` : date.split('-').reverse().join('/');
         return `<tr ${goto}><td>${dateCol}</td><td>${label}</td><td>${grupoBadge}</td><td class="num">${fmt(e.importe||0)}</td><td class="num">${e.tasa?fmt(e.tasa):'—'}</td><td>${e.fp||'-'}</td><td class="small"${isPrev?' style="color:#94a3b8"':''}>${flag}</td></tr>`;
@@ -12947,7 +12996,7 @@ $('#btnAudit').onclick=()=>{
       if(tsa>0){ flag='⚠️ Solo tasa (falta revisión)'; flagColor='#fde68a'; }
       else if(_isExtra){ flag='⚠️ Extra a 0€ (¿falta importe?)'; flagColor='#fed7aa'; }
       else { flag='⚠️ Importe 0€'; flagColor='#fecaca'; }
-      const goto=`onclick="document.querySelector('.modal-back').remove();setDate('${date}')" style="cursor:pointer"`;
+      const goto=`onclick="_auditDayPopup('${date}',${(state.byDate[date]||[]).indexOf(e)})" title="Ver este día sin salir de la auditoría" style="cursor:pointer"`;
       return `<tr ${goto}>
         <td>${date.split('-').reverse().join('/')}</td>
         <td><span class="tag">${tipo}</span></td>
