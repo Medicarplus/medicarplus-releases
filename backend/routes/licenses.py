@@ -758,6 +758,9 @@ def build_router(db: AsyncIOMotorDatabase, limiter=None) -> APIRouter:
             )
 
         expires_at = _to_dt(doc.get("expires_at"))
+        if not expires_at and payload.get("exp"):
+            # Sin fecha en la BD → respeta la caducidad del propio JWT
+            expires_at = datetime.fromtimestamp(int(payload["exp"]), tz=timezone.utc)
         if expires_at and expires_at < _now():
             await coll.update_one({"_id": doc["_id"]}, {"$set": {"status": "expired"}})
             return LicenseVerifyResponse(

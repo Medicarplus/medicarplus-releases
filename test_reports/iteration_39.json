@@ -1,0 +1,42 @@
+{
+  "summary": "Independent regression of this session's changes. BACKEND: renewal flow 17/17 PASS; new pytest file (13 tests) PASS: by-install endpoint auth (401 without/with wrong token) + every month_status (no_subscription, paid, pending, failed, failed->recovered=paid, paid_yearly, canceled); /licenses/verify invalid key -> 200 ok:false; /subscription/enabled 200; mailer _render_html activated/renewed/upgraded (activated has 'Bienvenido a MediCar Plus', 'Automática · mensual', /api/download/latest-installer, icon-192.png). release.yml is valid YAML. FRONTEND v2.html (seeded 13 TRAF entries ES/CA, Dec + Nov 2026): Traffic stats default month=Diciembre; type grouping right (no rules: 12 = 5 Obtención / 5 Renovación / 1 Recuperación / 1 Otros, 548 € importe, 75 € tasas, no Canje shown anywhere); Catalan groups normalized (Armes->Armas, Grues->Grúas, Esports->Deportes, Seguretat privada->Seguridad, Animals perillosos->Animales peligrosos, Conducció->Conducción); rule 'Marina +70' matches both Marina and Náutica, shown as 'Renovación 🏷️ Marina +70' and counted inside Renovación; ownColumn 'Canje' rule -> own column in the table and in both bar charts (Obtención 5->4, total stays 12); Recuento de tasas toggle works (1×30 + 6×7,50 = 75 = KPI); daily rows hidden by default, toggle shows/hides 7 rows, totals row always visible; group filter Marina -> 3 / 155 € 'TOTAL MARINA', Conducción -> 4 / 203 €, reset -> 12 / 548 €; no horizontal scroll in month/year view at 1920/1366/1280. Informe anual: #arMonth defaults to 11; Canje is its own concept only when the rule exists; ar-rule-label and ar-cell-rule-label pills shown; no Canje without rules. Tariffs editor: new rule's ownColumn checkbox starts unchecked; checking it + Save stores ownColumn:true. Audit popup: shows on top (z-index 100000), clicked row highlighted, Back and Escape close only the popup (the modal underneath stays), Goto closes all modals and sets #fecha=2026-12-05. admin.html loadClientPayments (fetch mocked) renders client-pay-status correctly for all 6 states, plus the HTTP 401 error message. Electron index.html was rebuilt after the last v2.html edit. Found 4 minor logic/UI issues (below). No critical issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/licenses/verify", "issue": "With verify_exp=False, expiry now depends only on the DB field expires_at. A license doc with no expires_at whose JWT has a past exp will never expire. All current paths (trial, Stripe, admin) do store expires_at, so this is only a hardening note. Suggestion: if doc.expires_at is missing, fall back to payload['exp']."},
+      {"endpoint": "/api/payments/create-subscription", "issue": "If the Stripe TaxRate lookup/creation fails (_get_iva_tax_rate_id returns None), checkout is blocked with 502. This is a deliberate design choice, but it means any Stripe TaxRate API problem stops every new subscription. Note: the preview Stripe key is a working test key: the checkout session was created successfully (HTTP 200)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Traffic stats + Informe anual · ownColumn rule", "issue": "Logic inconsistency. Own-column classification only applies when the rule result differs from the raw tipo (_trafStatsCat: `eff !== e.tipo && _isOwnColumnLabel(eff)`; annual report ~10390: `rawTipo !== e.tipo`). So a CSV entry whose raw tipo is already 'Canje' (seeded: Canje/Conducción/66,50) goes to Obtención (via the _trafGroup3 /^canj/ regex), while rule-matched Expedición 66,50 entries go to the 'Canje' column. With a 'Canje' own-column rule, canjes end up split across two columns. Fix: also check _isOwnColumnLabel(e.tipo) (or drop the eff !== e.tipo condition) in both places.", "selector": "[data-testid=traf-month-totals]", "priority": "MEDIUM"},
+      {"component": "Informe anual · Desglose por grupo y tipo / rule pills", "issue": "Groups are not canonicalized: it uses _normalizeReportCat(rawGrupo) instead of window._canonGrupo, so 'Náutica' and 'Marina' show as separate groups (pills: 'Marina +70 · Marina: 1' and 'Marina +70 · Náutica: 1'). Traffic stats merges both into Marina. Same likely for the Catalan groups (Armes/Grues/Esports...).", "selector": "[data-testid=ar-rule-label]", "priority": "LOW"},
+      {"component": "Number formatting", "issue": "Negative zero is shown as '-0,00 €' in Informe anual 'TOTAL AÑO · Gastos' and in the main sidebar 'Descuentos'. Normalize -0 to 0 before formatting.", "selector": "Informe anual monthly table / Cierre del día", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Traffic stats TIPOS bar chart", "issues": ["Labels lose accents in uppercase (OBTENCION, RENOVACION), while the table headers keep them (OBTENCIÓN)", "'RECUPERACIÓN' is cut off as 'RECUPERACI…' once an own column (Canje) is added"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter39_payments_by_install_regression.py", "/app/backend/tests/test_subscription_renewal_flow.py", "/app/tests/iter39/seed.js", "/app/test_reports/pytest/iter39.xml"],
+  "action_items": [
+    "v2.html _trafStatsCat (~4130) and annual report cat (~10390): treat entries whose raw tipo equals an ownColumn rule label (e.g. 'Canje') as that own column too, so canjes are not split between Obtención and Canje",
+    "Informe anual: canonicalize grupo with window._canonGrupo, so Náutica→Marina and the Catalan groups are merged like in Traffic stats",
+    "Fix '-0,00 €' negative-zero display (annual TOTAL AÑO gastos, sidebar Descuentos)",
+    "Optional: /licenses/verify fallback to JWT exp when the DB doc has no expires_at",
+    "Optional: update stale test tests/test_iter17_stripe_sync_security.py::TestSyncSecurity (6 fails: its hardcoded PRM license jti 8b8db85a... is not in this DB → 404 license_not_found; this is test data, not a regression)"
+  ],
+  "critical_code_review_comments": [
+    "_auditDayPopup: the capture-phase keydown listener is removed only on Escape; closing with Back, a backdrop click or Goto leaves it attached. It is harmless (it checks document.body.contains(pop)) but leaks one listener per popup",
+    "_matchTariffRule wordsMatch uses substring includes(): short rule words can match by accident (e.g. 'Arma' inside a longer group name). Acceptable, but worth knowing",
+    "by-install month_status: 'failed' compares the open invoice's created_at with the last paid invoice's paid_at as ISO strings. Correct while every value is a UTC isoformat string",
+    "v2.html is 20k+ lines and admin.html 2.3k (monolithic); consider splitting traffic stats / tariffs into modules"
+  ],
+  "updated_files": ["/app/backend/tests/test_iter39_payments_by_install_regression.py", "/app/tests/iter39/seed.js"],
+  "success_rate": {"backend": "100% (17/17 renewal + 13/13 new pytest)", "frontend": "~93% (all requested checks pass; 1 logic inconsistency with raw 'Canje' + 2 minor display issues)"},
+  "seed_data_creation": "Frontend seeds only in the ephemeral Playwright browser's localStorage (seed.js). Backend: test docs in licenses/subscriptions/payments with unique CD-XXXX test install_ids, deleted by exact filter in the fixture teardown (verified 0 left). One create-subscription curl + the iter17 suite created 5 payment_transactions docs (TEST_ emails); those 5 were deleted by _id. Stripe test-mode checkout sessions were created (test mode, no charge).",
+  "test_credentials": "LICENSE_ADMIN_TOKEN read programmatically from /app/backend/.env (never printed). /app/memory/test_credentials.md has no user credentials.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Each browser_automation call starts with fresh localStorage, so seed and test in the SAME script: page.evaluate(open('/app/tests/iter39/seed.js').read(), True/False), reload, remove overlays, then openStats('traffic') / openAnnualReport() / openTariffsEditor(). #btnAudit opens a premium lock in preview, so the audit popup was tested on top of the openStats modal. Expected counts with rules: TOTAL 12 = Obt 4, Ren 5, Rec 1, Canje 1, Otros 1; 548 €; tasas 75 €. Run the backend test with: python3 -m pytest tests/test_iter39_payments_by_install_regression.py -p no:xdist -o addopts=\"\"."
+}
