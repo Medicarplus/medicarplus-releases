@@ -1156,6 +1156,57 @@ async function hardDeleteClient(install_id, clientName, btn){
   }catch(e){alert('Error de red: '+e.message);if(btn){btn.disabled=false;btn.innerHTML='🗑 Borrar de la lista'}}
 }
 
+// 💳 Ficha del cliente · estado de cobro del mes + histórico de facturas
+async function loadClientPayments(install_id, el){
+  if(!el) return;
+  const eur = c => ((c||0)/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+  const fdate = iso => iso ? new Date(iso).toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'}) : '—';
+  let d;
+  try{
+    const r = await fetch(API_BASE+'/api/admin/payments/by-install/'+encodeURIComponent(install_id),{headers:{'X-Admin-Token':ADMIN_TOKEN}});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    d = await r.json();
+  }catch(e){ el.innerHTML = '<span style="color:#fca5a5">No se han podido cargar los cobros ('+e.message+')</span>'; return; }
+  const sub = d.subscription;
+  const nextTs = sub && sub.current_period_end ? new Date(sub.current_period_end*1000).toISOString() : null;
+  const planLbl = {STD_MES:'Standard mensual',STD_ANY:'Standard anual',PREMIUM_MES:'Premium mensual',PREMIUM_ANY:'Premium anual'}[sub && sub.package_id] || (sub && sub.package_id) || '';
+  const cfg = {
+    paid:          {c:'#22c55e', bg:'#052e16', t:'✅ Pagado este mes', s: d.paid_this_month ? `${eur(d.paid_this_month.amount_cents)} cobrados el ${fdate(d.paid_this_month.paid_at)}` : ''},
+    paid_yearly:   {c:'#22c55e', bg:'#052e16', t:'✅ Al día (plan anual)', s: nextTs ? `Próxima renovación el ${fdate(nextTs)}` : ''},
+    pending:       {c:'#eab308', bg:'#422006', t:'🕒 Aún sin cobrar este mes', s: nextTs ? `Stripe cobrará el ${fdate(nextTs)}` : ''},
+    failed:        {c:'#ef4444', bg:'#450a0a', t:`❌ Falló la tarjeta${d.failed_count>1?' · '+d.failed_count+' intentos':''}`, s: d.failed_invoice ? `${eur(d.failed_invoice.amount_cents)} pendientes · Stripe reintenta solo y el cliente ya tiene el aviso por email` : ''},
+    canceled:      {c:'#94a3b8', bg:'#1e293b', t:'⚫ Suscripción cancelada', s:''},
+    no_subscription:{c:'#64748b', bg:'#0f172a', t:'Sin suscripción con tarjeta', s:'Licencia de prueba o manual · no hay cobros automáticos'},
+  }[d.month_status] || {c:'#64748b', bg:'#0f172a', t:d.month_status, s:''};
+  const failLink = d.failed_invoice && d.failed_invoice.hosted_url ? ` <a href="${d.failed_invoice.hosted_url}" target="_blank" rel="noopener" style="color:#fca5a5">ver factura pendiente</a>` : '';
+  const rows = (d.invoices||[]).map(i => {
+    const stc = i.status==='paid' ? ['#22c55e','Pagada'] : (i.status==='open'||i.status==='uncollectible') ? ['#ef4444','Fallida / pendiente'] : ['#94a3b8', i.status||'—'];
+    const link = i.pdf_url || i.hosted_url;
+    return `<tr data-testid="client-invoice-row">
+      <td style="padding:6px 8px;border-bottom:1px solid #1e293b;color:#cbd5e1">${fdate(i.paid_at||i.created_at)}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #1e293b;color:#94a3b8">${i.kind==='sms_metered'?'SMS':'Cuota'}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #1e293b;color:#e2e8f0;text-align:right;font-family:Consolas,monospace">${eur(i.amount_cents)}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #1e293b;color:${stc[0]};font-weight:700">${stc[1]}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #1e293b;text-align:right">${link?`<a href="${link}" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none">📄 Factura</a>`:''}</td>
+    </tr>`;
+  }).join('');
+  el.style.fontStyle = 'normal';
+  el.innerHTML = `
+    <div data-testid="client-pay-status" style="background:${cfg.bg};border:1px solid ${cfg.c}66;border-left:4px solid ${cfg.c};border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div>
+        <div style="color:${cfg.c};font-weight:800;font-size:15px">${cfg.t}</div>
+        ${cfg.s?`<div style="color:#cbd5e1;font-size:12px;margin-top:3px">${cfg.s}${failLink}</div>`:''}
+      </div>
+      <div style="text-align:right;font-size:11px;color:#94a3b8;line-height:1.6">
+        ${planLbl?`<div>Plan: <b style="color:#f5b301">${planLbl}</b></div>`:''}
+        ${sub && sub.cancel_at_period_end?'<div style="color:#f97316;font-weight:700">Se cancelará al final del periodo</div>':''}
+        <div>Total cobrado: <b style="color:#e2e8f0">${eur(d.total_paid_cents)}</b></div>
+      </div>
+    </div>
+    ${rows ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:#7dd3fc">Ver facturas (${d.invoices.length})</summary>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">${rows}</table></details>` : `<div style="margin-top:8px;font-size:11px;color:#64748b">Todavía no hay facturas.</div>`}`;
+}
+
 async function openDetail(install_id){
   const enP = ENRICHED_CACHE[install_id] || await fetchEnriched(install_id);
   if(!enP){alert('Error obteniendo datos');return}
@@ -1242,6 +1293,12 @@ async function openDetail(install_id){
         ${st==='revoked'?`<button data-testid="btn-reactivate-modal" style="background:linear-gradient(135deg,#15803d,#22c55e);border:1px solid #4ade80;color:#fff;padding:10px 18px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer" onclick="reactivateClient('${(l.install_id||'').replace(/'/g,"\\\\'")}',this)">↻ Reactivar cliente</button>`:''}
         <button data-testid="btn-hard-delete" style="background:#0b1121;border:1px solid #7f1d1d;color:#fecaca;padding:10px 18px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer" onclick="hardDeleteClient('${(l.install_id||'').replace(/'/g,"\\\\'")}','${clientName.replace(/'/g,"\\\\'")}',this)">🗑 Borrar de la lista</button>
       </div>
+    </div>
+
+    <!-- 💳 Cobros del cliente (Stripe) -->
+    <div data-testid="client-payments-box" class="client-pay-box" style="padding:16px 26px;background:#0b1121;border-bottom:1px solid #1e293b">
+      <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-bottom:8px">💳 Cobros</div>
+      <div class="client-pay-body" style="color:#64748b;font-size:12px;font-style:italic">Cargando cobros…</div>
     </div>
 
     <!-- Datos técnicos (colapsable) -->
@@ -1457,6 +1514,7 @@ async function openDetail(install_id){
     </details>
   </div>`;
   document.body.appendChild(back);
+  loadClientPayments(install_id, back.querySelector('.client-pay-body'));
   back.addEventListener('click',e=>{if(e.target===back)back.remove()});
 }
 

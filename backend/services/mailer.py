@@ -137,8 +137,8 @@ def _reason_header(reason: str, plan: str) -> tuple[str, str, str, str]:
     # Por defecto: activación inicial (primer email)
     return (
         "🎉",
-        "¡Tu licencia MediCar Plus ya está lista!",
-        f"Gracias por confiar en nosotros. Has activado el plan <b>{plan_nice}</b>. En 5 minutos tendrás la aplicación instalada y funcionando.",
+        "Bienvenido a MediCar Plus",
+        f"Gracias por confiar en nosotros. Tu plan <b>{plan_nice}</b> ya está activo. En menos de 5 minutos tendrás el programa instalado y funcionando en tu centro.",
         "#f5b301",
     )
 
@@ -152,129 +152,159 @@ def _render_html(
     expires_at: Optional[datetime],
     referral_code: Optional[str] = None,
     reason: str = "activated",
+    renews: Optional[str] = None,
 ) -> str:
-    expiry_txt = (
-        expires_at.strftime("%d/%m/%Y") if expires_at else "Perpetua (sin caducidad)"
-    )
+    from html import escape as _esc
     public_base = (os.environ.get("PUBLIC_APP_URL") or "https://medicarplus.es").rstrip("/")
     manual_url = f"{public_base}/manual-usuari.html"
     guia_url = f"{public_base}/guia-client-installacio.html"
-    download_url = "https://medicarplus.es/api/download/latest-installer"
-    emoji, big_title, subtitle, color = _reason_header(reason, plan)
+    logo_url = f"{public_base}/icon-192.png"
+    download_url = f"{public_base}/api/download/latest-installer"
+    _emoji, big_title, subtitle, _color = _reason_header(reason, plan)
+    r = (reason or "activated").lower()
     plan_up = (plan or "").upper()
     plan_nice = {"TRIAL": "Prueba gratuita", "STD": "Standard", "STANDARD": "Standard",
                  "PRM": "Premium", "PREMIUM": "Premium"}.get(plan_up, plan_up or "—")
+    name = _esc(client_name or "")
+    if renews:
+        validity_lbl, validity_val = "Renovación", f"Automática · {renews}"
+    else:
+        validity_lbl = "Válida hasta"
+        validity_val = expires_at.strftime("%d/%m/%Y") if expires_at else "Sin caducidad"
 
-    # Bloque referrals solo en el email de ACTIVACIÓN de un plan pagado (no en renovaciones)
-    is_paid = plan_up in ("STD", "STANDARD", "PRM", "PREMIUM") and referral_code
-    show_referral = is_paid and reason.lower() == "activated"
-    referral_block = ""
-    if show_referral:
-        share_url = f"https://medicarplus.es/?ref={referral_code}"
-        referral_block = f"""
-        <table width="100%" cellpadding="16" cellspacing="0" style="background:linear-gradient(135deg,rgba(168,85,247,.14),rgba(34,197,94,.06));border:2px dashed #a855f7;border-radius:10px;margin:22px 0">
-          <tr><td>
-            <div style="color:#e9d5ff;font-weight:800;font-size:14px;letter-spacing:.5px;margin-bottom:6px">🎁 Recomienda MediCar Plus y gana meses gratis</div>
-            <div style="color:#c4b5fd;font-size:12.5px;line-height:1.6;margin-bottom:12px">
-              Comparte tu código y <b>ganas 2 meses gratis</b> por cada amigo que se suscriba. Ellos ganan 1 mes gratis también.
-            </div>
-            <div style="background:#0b1121;border:1px dashed #a855f7;border-radius:8px;padding:12px;text-align:center;font-family:'Courier New',monospace;font-size:18px;font-weight:800;color:#f5b301;letter-spacing:2px;user-select:all;margin-bottom:8px">{referral_code}</div>
-            <div style="text-align:center">
-              <a href="{share_url}" style="color:#a855f7;font-size:12px;text-decoration:underline;word-break:break-all">{share_url}</a>
-            </div>
-          </td></tr>
-        </table>"""
+    NAVY, GOLD, INK, MUTED, LINE = "#0f172a", "#f5b301", "#0f172a", "#64748b", "#e2e8f0"
+    FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 
-    # Solo mostramos "Cómo activarla" en el email de ACTIVACIÓN inicial
-    show_activation_steps = reason.lower() == "activated"
-    activation_steps = ""
-    if show_activation_steps:
-        activation_steps = f"""
-        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:18px 20px;margin:22px 0">
-          <div style="color:#f5b301;font-size:14px;font-weight:800;margin-bottom:12px;letter-spacing:.3px">📋 Solo 3 pasos para empezar</div>
-          <div style="color:#e2e8f0;font-size:14px;line-height:1.9">
-            <div><b style="color:{color}">1.</b> Pulsa el botón <b>Descargar la app</b> de abajo.</div>
-            <div><b style="color:{color}">2.</b> Instala el fichero <code style="background:#1e293b;padding:2px 6px;border-radius:4px;font-size:12px">.exe</code> (doble clic).</div>
-            <div><b style="color:{color}">3.</b> Cuando la aplicación te pida la clave, <b>copia</b> la que encontrarás más abajo y <b>pégala</b>. Se activará sola.</div>
-          </div>
-          <div style="margin-top:12px;padding-top:12px;border-top:1px dashed #334155;color:#94a3b8;font-size:12px">
-            💡 Adjunto encontrarás la guía completa en PDF por si prefieres seguirla paso a paso.
-          </div>
-        </div>"""
+    if r == "activated":
+        cta_txt, cta_url = "Descargar MediCar Plus para Windows", download_url
+    elif r in ("renewed", "reactivated"):
+        cta_txt, cta_url = "Descargar la última versión", download_url
+    else:
+        cta_txt, cta_url = "Descargar MediCar Plus", download_url
+    cta = f'''<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr>
+      <td style="background:{GOLD};border-radius:10px">
+        <a href="{cta_url}" style="display:inline-block;padding:16px 34px;font-family:{FONT};font-size:16px;font-weight:700;color:{NAVY};text-decoration:none;border-radius:10px">⬇&nbsp; {cta_txt}</a>
+      </td></tr></table>
+      <div style="text-align:center;font-family:{FONT};font-size:12px;color:{MUTED};margin-top:10px">Windows 10 / 11 · Instalación en menos de 5 minutos</div>'''
 
-    # Botones de acción (CTA) — el principal cambia según motivo
-    if reason.lower() == "activated":
-        primary_cta = f'<a href="{download_url}" style="display:inline-block;padding:16px 32px;background:{color};color:#0f172a;text-decoration:none;font-weight:800;font-size:15px;border-radius:10px;letter-spacing:.3px">📥 Descargar la aplicación</a>'
-    elif reason.lower() in ("renewed", "reactivated"):
-        primary_cta = f'<a href="{download_url}" style="display:inline-block;padding:14px 28px;background:{color};color:#0f172a;text-decoration:none;font-weight:800;font-size:14px;border-radius:10px">↻ Actualizar la app (opcional)</a>'
-    else:  # upgraded/downgraded
-        primary_cta = f'<a href="{download_url}" style="display:inline-block;padding:14px 28px;background:{color};color:#0f172a;text-decoration:none;font-weight:800;font-size:14px;border-radius:10px">💻 Abrir MediCar Plus</a>'
+    def _step(n: int, title: str, text: str) -> str:
+        return f'''<tr>
+          <td valign="top" width="44" style="padding:0 0 18px 0">
+            <div style="width:32px;height:32px;line-height:32px;border-radius:16px;background:{NAVY};color:{GOLD};font-family:{FONT};font-weight:800;font-size:15px;text-align:center">{n}</div>
+          </td>
+          <td valign="top" style="padding:4px 0 18px 0;font-family:{FONT}">
+            <div style="font-size:15px;font-weight:700;color:{INK}">{title}</div>
+            <div style="font-size:14px;line-height:1.55;color:#475569;margin-top:3px">{text}</div>
+          </td></tr>'''
 
-    return f"""
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#0f172a;padding:32px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif">
-  <tr><td align="center">
-    <table width="600" cellpadding="0" cellspacing="0" style="background:#1e293b;border:2px solid {color};border-radius:14px;padding:32px;color:#e2e8f0">
-      <tr><td>
-        <!-- CABECERA CON MOTIVO CLARO -->
-        <div style="text-align:center;margin-bottom:8px">
-          <div style="font-size:52px;line-height:1">{emoji}</div>
-        </div>
-        <h1 style="margin:8px 0 6px 0;color:{color};font-size:24px;text-align:center;font-weight:800">{big_title}</h1>
-        <p style="margin:0 0 4px 0;color:#94a3b8;font-size:12px;text-align:center;letter-spacing:.5px;text-transform:uppercase">MediCar Plus · Software profesional</p>
+    steps_block = ""
+    if r == "activated":
+        steps_block = f'''
+        <tr><td style="padding:8px 40px 0 40px">
+          <div style="font-family:{FONT};font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:{MUTED};margin-bottom:16px">Cómo empezar</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            {_step(1, "Descarga e instala", "Pulsa el botón de arriba y abre el archivo <b>MediCar Plus Setup</b>. Si Windows muestra un aviso, elige <i>Más información → Ejecutar de todas formas</i>.")}
+            {_step(2, "Activa tu licencia", "Al abrir el programa por primera vez te pedirá la clave. <b>Cópiala</b> del recuadro de abajo y <b>pégala</b>. Se activa al instante.")}
+            {_step(3, "Empieza a trabajar", "Configura los datos de tu centro y tus precios en <b>Configuración</b>. A partir de ahí, la caja, el tráfico y las estadísticas se llevan solos.")}
+          </table>
+        </td></tr>'''
 
-        <p style="color:#cbd5e1;font-size:15px;line-height:1.6;margin:22px 0 0">
-          Hola <b>{client_name}</b>,
-        </p>
-        <p style="color:#cbd5e1;font-size:14.5px;line-height:1.65;margin:8px 0 20px">
-          {subtitle}
-        </p>
-
-        <!-- Datos clave en lenguaje humano -->
-        <table width="100%" cellpadding="12" cellspacing="0" style="background:#0f172a;border:1px solid #334155;border-radius:10px;margin:14px 0;font-size:14px">
-          <tr>
-            <td style="color:#94a3b8;width:40%">Plan contratado</td>
-            <td style="color:{color};font-weight:700">{plan_nice}</td>
-          </tr>
-          <tr>
-            <td style="color:#94a3b8">Válida hasta</td>
-            <td style="color:#e2e8f0;font-weight:700">{expiry_txt}</td>
-          </tr>
-        </table>
-
-        {activation_steps}
-
-        <!-- CTA principal grande y claro -->
-        <div style="text-align:center;margin:26px 0 22px">
-          {primary_cta}
-        </div>
-
-        {referral_block}
-
-        <!-- DATOS TÉCNICOS colapsables al final -->
-        <div style="margin-top:24px;padding-top:20px;border-top:1px solid #334155">
-          <div style="color:#94a3b8;font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:700;margin-bottom:10px">🔐 Datos técnicos de tu licencia</div>
-          <div style="color:#64748b;font-size:12px;line-height:1.5;margin-bottom:10px">
-            Solo necesitas esto si la aplicación te lo pide manualmente. Normalmente se activa sola.
-          </div>
-          <table width="100%" cellpadding="6" cellspacing="0" style="background:#0b1121;border:1px solid #334155;border-radius:6px;font-family:'Courier New',monospace;font-size:11px">
-            <tr><td style="color:#64748b;width:28%">ID instalación</td><td style="color:#94a3b8;word-break:break-all">{install_id}</td></tr>
-            <tr><td style="color:#64748b" colspan="2">
-              <div style="color:#64748b;margin:8px 0 4px">Clave de licencia (para copiar y pegar):</div>
-              <div style="background:#0f172a;border:1px dashed #334155;border-radius:6px;padding:10px;color:#cbd5e1;word-break:break-all;line-height:1.4;user-select:all;-webkit-user-select:all;cursor:text;font-size:10.5px">{license_key}</div>
-              <div style="color:#22c55e;font-size:11px;margin-top:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif">👆 Haz doble clic para seleccionarla entera, después <b>Ctrl+C</b> para copiar.</div>
+    key_block = f'''
+        <tr><td style="padding:8px 40px 0 40px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid {LINE};border-radius:12px">
+            <tr><td style="padding:18px 20px;font-family:{FONT}">
+              <div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:{MUTED}">🔑 Tu clave de licencia</div>
+              <div style="margin-top:10px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:8px;padding:12px;font-family:'Courier New',Consolas,monospace;font-size:11px;line-height:1.5;color:{INK};word-break:break-all">{_esc(license_key or "")}</div>
+              <div style="font-size:12px;color:{MUTED};margin-top:8px">Haz doble clic sobre la clave para seleccionarla y pulsa <b>Ctrl + C</b> para copiarla.</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:10px">ID de instalación: <span style="font-family:'Courier New',Consolas,monospace;color:{MUTED}">{_esc(install_id or "")}</span></div>
             </td></tr>
           </table>
-        </div>
+        </td></tr>'''
 
-        <p style="color:#64748b;font-size:12px;margin-top:24px;padding-top:16px;border-top:1px solid #334155;line-height:1.6;text-align:center">
-          ¿Alguna duda? Responde a este email o escríbenos a <a href="mailto:suport@medicarplus.es" style="color:{color};text-decoration:none">suport@medicarplus.es</a><br>
-          <span style="color:#475569;font-size:11px">MediCar Plus · Marc Brugulat Lopez · <a href="https://medicarplus.es" style="color:#475569;text-decoration:none">medicarplus.es</a></span>
-        </p>
+    referral_block = ""
+    if plan_up in ("STD", "STANDARD", "PRM", "PREMIUM") and referral_code and r == "activated":
+        share_url = f"{public_base}/?ref={referral_code}"
+        referral_block = f'''
+        <tr><td style="padding:24px 40px 0 40px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px">
+            <tr><td style="padding:18px 20px;font-family:{FONT}">
+              <div style="font-size:15px;font-weight:700;color:{INK}">🎁 Recomienda MediCar Plus y gana meses gratis</div>
+              <div style="font-size:13px;line-height:1.55;color:#475569;margin-top:4px">Por cada centro que se suscriba con tu código ganas <b>2 meses gratis</b>, y ellos 1 mes.</div>
+              <div style="margin-top:12px;font-family:'Courier New',Consolas,monospace;font-size:18px;font-weight:800;letter-spacing:2px;color:#b45309">{_esc(referral_code)}</div>
+              <a href="{share_url}" style="font-size:12px;color:#b45309">{share_url}</a>
+            </td></tr>
+          </table>
+        </td></tr>'''
+
+    return f'''<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MediCar Plus</title></head>
+<body style="margin:0;padding:0;background:#eef2f7">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">{big_title} · Descarga el programa y activa tu licencia en 5 minutos.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;padding:32px 12px">
+  <tr><td align="center">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(15,23,42,.08)">
+      <!-- Cabecera -->
+      <tr><td style="background:{NAVY};padding:26px 40px">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td valign="middle"><img src="{logo_url}" width="48" height="48" alt="MediCar Plus" style="display:block;border:0;border-radius:12px"></td>
+          <td valign="middle" style="padding-left:14px;font-family:{FONT}">
+            <div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:.2px">MediCar <span style="color:{GOLD}">Plus</span></div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:2px">Gestión para centros de reconocimiento de conductores</div>
+          </td></tr></table>
+      </td></tr>
+      <tr><td style="height:4px;background:{GOLD};line-height:4px;font-size:0">&nbsp;</td></tr>
+      <!-- Saludo -->
+      <tr><td style="padding:36px 40px 8px 40px;font-family:{FONT}">
+        <h1 style="margin:0;font-size:26px;line-height:1.25;color:{INK};font-weight:800">{big_title}</h1>
+        <p style="margin:16px 0 0 0;font-size:15px;line-height:1.65;color:#334155">Hola <b>{name}</b>,</p>
+        <p style="margin:8px 0 0 0;font-size:15px;line-height:1.65;color:#334155">{subtitle}</p>
+      </td></tr>
+      <!-- Resumen del plan -->
+      <tr><td style="padding:22px 40px 0 40px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-radius:12px">
+          <tr>
+            <td width="50%" style="padding:16px 20px;font-family:{FONT};border-right:1px solid {LINE}">
+              <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:{MUTED}">Plan</div>
+              <div style="font-size:17px;font-weight:800;color:{INK};margin-top:4px">{plan_nice}</div>
+            </td>
+            <td width="50%" style="padding:16px 20px;font-family:{FONT}">
+              <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:{MUTED}">{validity_lbl}</div>
+              <div style="font-size:17px;font-weight:800;color:{INK};margin-top:4px">{validity_val}</div>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+      <!-- Botón -->
+      <tr><td style="padding:30px 40px 26px 40px">{cta}</td></tr>
+      <tr><td style="padding:0 40px"><div style="height:1px;background:{LINE};line-height:1px;font-size:0">&nbsp;</div></td></tr>
+      <tr><td style="height:24px;line-height:24px;font-size:0">&nbsp;</td></tr>
+      {steps_block}
+      {key_block}
+      {referral_block}
+      <!-- Ayuda -->
+      <tr><td style="padding:28px 40px 8px 40px;font-family:{FONT}">
+        <div style="font-size:15px;font-weight:700;color:{INK}">¿Necesitas ayuda?</div>
+        <div style="font-size:14px;line-height:1.7;color:#475569;margin-top:6px">
+          📘 <a href="{guia_url}" style="color:#1d4ed8;text-decoration:none">Guía de instalación</a> (también la tienes adjunta en PDF)<br>
+          📗 <a href="{manual_url}" style="color:#1d4ed8;text-decoration:none">Manual de usuario</a><br>
+          ✉️ Responde a este email o escríbenos a <a href="mailto:suport@medicarplus.es" style="color:#1d4ed8;text-decoration:none">suport@medicarplus.es</a>
+        </div>
+      </td></tr>
+      <tr><td style="padding:24px 40px 34px 40px;font-family:{FONT}">
+        <div style="font-size:14px;color:#334155">Gracias por confiar en nosotros,<br><b>El equipo de MediCar Plus</b></div>
+      </td></tr>
+      <!-- Pie -->
+      <tr><td style="background:#f8fafc;border-top:1px solid {LINE};padding:20px 40px;font-family:{FONT};text-align:center">
+        <div style="font-size:11px;line-height:1.6;color:#94a3b8">
+          MediCar Plus · Marc Brugulat Lopez · <a href="{public_base}" style="color:#94a3b8">medicarplus.es</a><br>
+          Las facturas de tu suscripción te llegan por email cada vez que se realiza el cobro.<br>
+          Este email contiene tu clave personal: no la compartas.
+        </div>
       </td></tr>
     </table>
   </td></tr>
 </table>
-""".strip()
+</body></html>'''.strip()
 
 
 def _smtp_configured() -> bool:
@@ -340,6 +370,7 @@ async def send_license_email(
     subject_prefix: Optional[str] = None,
     referral_code: Optional[str] = None,
     reason: str = "activated",
+    renews: Optional[str] = None,
 ) -> tuple[bool, str]:
     """Envia l'email de llicència aprovada. Intenta Resend, fallback a SMTP.
 
@@ -368,7 +399,7 @@ async def send_license_email(
     elif r == "reactivated":
         subject = f"MediCar Plus · Suscripción {plan_nice} reactivada"
     else:  # activated (default)
-        subject = f"MediCar Plus · Tu licencia {plan_nice} está lista 🎉"
+        subject = f"Bienvenido a MediCar Plus · Tu licencia {plan_nice} está lista"
     # Si el llamador fuerza un subject_prefix legacy, lo respetamos (compat)
     if subject_prefix:
         # Solo añadimos plan si no está ya presente en el prefix (evita "PREMIUM (PREMIUM)")
@@ -384,6 +415,7 @@ async def send_license_email(
         expires_at=expires_at,
         referral_code=referral_code,
         reason=reason,
+        renews=renews,
     )
     attachments = await _load_attachments(
         client_name=client_name,

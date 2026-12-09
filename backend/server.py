@@ -674,6 +674,7 @@ async def _sync_license_from_subscription(sub: dict, install_id: str | None,
                         expires_at=expires_at,
                         reason="activated",
                         referral_code=doc.get("referral_code"),
+                        renews="anual" if str(plan_key).endswith("_ANY") else "mensual",
                     )
                     # Marca para no duplicar en webhooks posteriores del mismo periodo
                     await db.licenses.update_one(

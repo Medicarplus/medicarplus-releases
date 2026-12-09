@@ -340,4 +340,69 @@ def build_payments_router(db):
 
         return {"results": results, "total": len(results), "query": q}
 
+    @router.get("/by-install/{install_id}")
+    async def payments_by_install(install_id: str, x_admin_token: Optional[str] = Header(None)):
+        """Cobros de un cliente para su ficha: estado del mes actual + histórico de facturas."""
+        _admin_ok(x_admin_token)
+        lic_ids, sub_ids = [], set()
+        async for lic in db.licenses.find({"install_id": install_id}, {"id": 1, "stripe_subscription_id": 1}):
+            if lic.get("id"):
+                lic_ids.append(lic["id"])
+            if lic.get("stripe_subscription_id"):
+                sub_ids.add(lic["stripe_subscription_id"])
+        sub = await db.subscriptions.find_one({"install_id": install_id}, {"_id": 0}, sort=[("updated_at", -1)])
+        if sub and sub.get("stripe_subscription_id"):
+            sub_ids.add(sub["stripe_subscription_id"])
+        ors = [{"install_id": install_id}]
+        if lic_ids:
+            ors.append({"license_jti": {"$in": lic_ids}})
+        if sub_ids:
+            ors.append({"stripe_subscription_id": {"$in": list(sub_ids)}})
+        invoices = []
+        async for p in db.payments.find({"$or": ors}).sort("created_at", -1).limit(60):
+            invoices.append({
+                "invoice_id": p.get("_id"),
+                "kind": p.get("kind") or "subscription",
+                "amount_cents": int(p.get("amount_cents") or 0),
+                "status": p.get("status"),
+                "created_at": p.get("created_at"),
+                "paid_at": p.get("paid_at"),
+                "hosted_url": p.get("hosted_url"),
+                "pdf_url": p.get("pdf_url"),
+            })
+        month_prefix = datetime.now(timezone.utc).strftime("%Y-%m")
+        sub_inv = [i for i in invoices if i["kind"] != "sms_metered"]
+        paid_month = next((i for i in sub_inv if i["status"] == "paid" and str(i.get("paid_at") or "").startswith(month_prefix)), None)
+        failed_open = next((i for i in sub_inv if i["status"] in ("open", "uncollectible")), None)
+        last_paid = next((i for i in sub_inv if i["status"] == "paid"), None)
+        pkg = (sub or {}).get("package_id") or ""
+        if not sub:
+            month_status = "no_subscription"
+        elif (sub.get("status") in ("canceled", "unpaid", "incomplete_expired")):
+            month_status = "canceled"
+        elif failed_open and (not last_paid or str(failed_open.get("created_at") or "") > str(last_paid.get("paid_at") or "")):
+            month_status = "failed"
+        elif paid_month:
+            month_status = "paid"
+        elif pkg.endswith("_ANY") and last_paid:
+            month_status = "paid_yearly"
+        else:
+            month_status = "pending"
+        lic_doc = await db.licenses.find_one({"install_id": install_id}, {"failed_invoices_count": 1, "payment_health": 1},
+                                             sort=[("created_at", -1)])
+        return {
+            "month_status": month_status,
+            "paid_this_month": paid_month,
+            "failed_invoice": failed_open if month_status == "failed" else None,
+            "failed_count": int((lic_doc or {}).get("failed_invoices_count") or 0),
+            "subscription": {
+                "package_id": pkg,
+                "status": (sub or {}).get("status"),
+                "current_period_end": (sub or {}).get("current_period_end"),
+                "cancel_at_period_end": bool((sub or {}).get("cancel_at_period_end")),
+            } if sub else None,
+            "total_paid_cents": sum(i["amount_cents"] for i in invoices if i["status"] == "paid"),
+            "invoices": invoices,
+        }
+
     return router
