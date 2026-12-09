@@ -4273,7 +4273,8 @@ function openStats(initialSection){
           try{
             const _n = x => String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
             const eff = window._effectiveTipo ? window._effectiveTipo(e) : e.tipo;
-            if(eff && _n(eff) !== _n(e.tipo) && _n(eff) !== _n(tipo)) customLabel = String(eff).trim();
+            const _isRuleName = x => (window._getTariffRules() || []).some(r => r && _n(r.resultado) === _n(x));
+            if(eff && _n(eff) !== _n(tipo) && (_n(eff) !== _n(e.tipo) || _isRuleName(eff))) customLabel = String(eff).trim();
             else if(tipo === 'Otros') customLabel = _trafNormalizeCat(e.tipo);
           }catch(_){}
           const k = `${tipo}||${grupo}||${precio.toFixed(2)}||${customLabel}`;
@@ -10480,7 +10481,8 @@ function _buildAnnualReport(year, monthFilterIdx){
         // 🏷️ Precio configurado (regla: "Canje", "Marina +70"…) · se desglosa dentro de su tipo
         if(_g3 && !_own){
           const _nl = x => String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-          if(rawTipo && _nl(rawTipo) !== _nl(e.tipo) && _nl(rawTipo) !== _nl(_g3)){
+          const _isRuleName = x => (window._getTariffRules() || []).some(r => r && _nl(r.resultado) === _nl(x));
+          if(rawTipo && _nl(rawTipo) !== _nl(_g3) && (_nl(rawTipo) !== _nl(e.tipo) || _isRuleName(rawTipo))){
             const _lb = String(rawTipo).trim();
             gc.labels = gc.labels || {};
             const _lx = gc.labels[_lb] = gc.labels[_lb] || {count:0, total:0};
