@@ -5922,8 +5922,11 @@ function renderSummary(list){const t=computeTotals(list);const sa=saldoAnterior(
   // 🔧 Delta capped: NUNCA puede sacar más efectivo del que hay. Si datáfono declara más
   // de lo justificable con entradas, el sobrante refleja ingresos de tarjeta sin entrada
   // (no se reclasifica desde efectivo — se muestra tal cual, sin dejar el efectivo en negativo).
-  const rawDelta_C = df>0?(df-autoT_C):0;
-  const rawDelta_CB = df>0?(df-autoT_CB):0;
+  // 🐛 FIX Dic 2026: el datáfono solo registra COBROS con tarjeta → se compara con los
+  // ingresos por tarjeta (sin restar gastos pagados con tarjeta). Antes un gasto con tarjeta
+  // acababa restando de Caja en vez de Banco.
+  const rawDelta_C = df>0?(df-tarIn_C):0;
+  const rawDelta_CB = df>0?(df-tarIn_CB):0;
   const delta_C = rawDelta_C > 0 ? Math.min(rawDelta_C, efShown) : rawDelta_C;
   const delta_CB = rawDelta_CB > 0 ? Math.min(rawDelta_CB, efShownCB) : rawDelta_CB;
   // Exceso de tarjeta sin entrada correspondiente (aparecerá como "ingreso extra tarjeta" en la vista)
@@ -6386,7 +6389,7 @@ function saldoAnteriorPorCuenta(date){
     // Reclassificació datàfon: delta = df - autoT. Es resta d'Efectiu i suma a Banc (si delta>0).
     const cajaAutoDay=isC?(t.byFp.E||0):((t.byFp.E||0)+(t.tasasByFp.E||0));
     const bancTAuto=isC?(t.byFp.T||0):((t.byFp.T||0)+(t.tasasByFp.T||0));
-    const delta=df>0?(df-bancTAuto):0;
+    const delta=df>0?(df-(bancTAuto+(t.debeByFp.T||0))):0;  // datáfono vs cobros con tarjeta (sin gastos)
     const cajaDay=cajaAutoDay-delta;
     const bancT=bancTAuto+delta;
     const bancB=isC?(t.byFp.B||0):((t.byFp.B||0)+(t.tasasByFp.B||0));
@@ -6406,7 +6409,7 @@ function cajaFisicaAcumulada(date){
   const autoT=isC?(t.byFp.T||0):((t.byFp.T||0)+(t.tasasByFp.T||0));
   let dfMap={};try{dfMap=JSON.parse(localStorage.getItem(dfKey())||'{}')}catch(e){}
   const df=parseFloat(dfMap[date]||0);
-  const delta=df>0?(df-autoT):0;
+  const delta=df>0?(df-(autoT+(t.debeByFp.T||0))):0;  // datáfono vs cobros con tarjeta (sin gastos)
   return (efDay-delta)+saCC.caja;
 }
 function renderSaldoAnterior(){
@@ -8668,7 +8671,7 @@ function _cuadreCajaCompute(comp, fromIso, cutoffIso){
     // coincide con las entradas T, la diferencia se refleja en SUMA CAJA+BANCO real
     // y el Cuadre lo detecta como descuadre — que es exactamente su propósito.
     const cajaDay = cajaAuto;
-    const bancTDay = df > 0 ? df : bancTAuto;
+    const bancTDay = df > 0 ? (df - (t.debeByFp.T||0)) : bancTAuto;  // datáfono = cobros; los gastos con tarjeta restan de banco
     const bancBDay = isC ? (t.byFp.B||0) : ((t.byFp.B||0)+(t.tasasByFp.B||0));
     const bancXDay = isC ? (t.byFp.X||0) : ((t.byFp.X||0)+(t.tasasByFp.X||0));
     const cajaTotal = cajaDay + (t.internalCaja||0);
@@ -12021,7 +12024,7 @@ function _openCambioDiagnostico(parentBack){
     const df = parseFloat(dfMap[d]||0);
     const cajaAutoDay = isC?(t.byFp.E||0):((t.byFp.E||0)+(t.tasasByFp.E||0));
     const bancTAuto = isC?(t.byFp.T||0):((t.byFp.T||0)+(t.tasasByFp.T||0));
-    const delta = df>0?(df-bancTAuto):0;
+    const delta = df>0?(df-(bancTAuto+(t.debeByFp.T||0))):0;  // datáfono vs cobros con tarjeta (sin gastos)
     const cashE = cajaAutoDay - delta;
     const internalCaja = +(t.internalCaja||0);
     // Clasifica los traspasos internos del día
@@ -12046,7 +12049,7 @@ function _openCambioDiagnostico(parentBack){
   const _efDay = isC?(_tToday.byFp.E||0):((_tToday.byFp.E||0)+(_tToday.tasasByFp.E||0));
   const _autoTD = isC?(_tToday.byFp.T||0):((_tToday.byFp.T||0)+(_tToday.tasasByFp.T||0));
   const _dfD = parseFloat(dfMap[currentDate]||0);
-  const _deltaD = _dfD>0?Math.min(_dfD-_autoTD,_efDay):0;
+  const _deltaD = _dfD>0?Math.min(_dfD-(_autoTD+(_tToday.debeByFp.T||0)),_efDay):0;
   const cajaLiveSinCambio = (_efDay-_deltaD) + saCC.caja + (+_tToday.internalCaja||0);
   // Diff: diff entre física actual y chain forward hasta HOY
   const resDiff = +(resPhysical - resAcum).toFixed(2);
