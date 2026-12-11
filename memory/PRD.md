@@ -95,3 +95,4 @@ Full-stack POS and management application for medical driver-license centers.
   3) Nuevo chip rojo «↩ Devolución» en E1 (data-role=importe-refund) → openTasaRefund('importe'): devuelve importe de cualquier servicio, guarda _importeOrig (las reglas de precio siguen reconociéndolo), _refundKind.
   FIX contable: devoluciones con datáfono manual movían dinero de Caja a Banco. computeTotals añade t.cardAdj/t.cardAdjTasa y TODAS las comparaciones con datáfono las usan (cierre, saldo, caja física, cuadre, historial, libreta/exports, informe anual). Matriz 37/37 PASS.
   4) Muestra visual de colores de pestañas: /pestanas-ejemplos.html (A,B,C,D + mayúsculas). PENDIENTE elección del usuario.
+  5) Devolución E1: casilla «Devolver también la tasa DGT» (toda o parte) → 2 asientos separados (importe + tasa), cada uno con su F.Pago original. Probado: caja/banco correctos.
