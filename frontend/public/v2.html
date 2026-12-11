@@ -400,6 +400,16 @@
   /* Tabs amb subtle glow a l'active */
   .tabs button{border-radius:10px 10px 0 0 !important;transition:all .25s ease}
   .tabs button.active{transform:translateY(1px)}
+  /* Dic 2026 · Pestañas rellenas de color (verde/azul/rojo) en MAYÚSCULAS */
+  .tabs{gap:6px;padding-top:8px}
+  .tabs button[data-tab]{color:#fff;text-transform:uppercase;letter-spacing:.4px;font-size:12px;white-space:nowrap;padding:11px 14px;font-weight:700;border:1px solid transparent;border-bottom:none;text-shadow:none;transition:background-color .2s ease,box-shadow .2s ease,opacity .2s ease}
+  .tabs button[data-tab="tab-traf"]{background:rgba(34,197,94,.22);border-color:rgba(34,197,94,.45)}
+  .tabs button[data-tab="tab-priv"]{background:rgba(59,130,246,.22);border-color:rgba(59,130,246,.45)}
+  .tabs button[data-tab="tab-dh"]{background:rgba(239,68,68,.22);border-color:rgba(239,68,68,.45)}
+  .tabs button[data-tab]:hover{color:#fff;filter:brightness(1.15)}
+  .tabs button[data-tab="tab-traf"].active{color:#fff;background:#22c55e;border-color:#22c55e;box-shadow:0 -4px 14px rgba(34,197,94,.35);text-shadow:none}
+  .tabs button[data-tab="tab-priv"].active{color:#fff;background:#3b82f6;border-color:#3b82f6;box-shadow:0 -4px 14px rgba(59,130,246,.35);text-shadow:none}
+  .tabs button[data-tab="tab-dh"].active{color:#fff;background:#ef4444;border-color:#ef4444;box-shadow:0 -4px 14px rgba(239,68,68,.35);text-shadow:none}
   /* Inputs amb focus animat */
   input[type=text],input[type=number],input[type=date],select,textarea{background:#0f1218 !important;border:1px solid #2a3040 !important;border-radius:8px !important;padding:8px 12px !important;color:var(--text);transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;font-family:inherit;color-scheme:dark}
   input[type=text]:focus,input[type=number]:focus,input[type=date]:focus,select:focus,textarea:focus{outline:none;border-color:rgb(var(--tint)) !important;box-shadow:0 0 0 3px rgba(var(--tint),.15);background:#141822 !important}
@@ -5446,9 +5456,26 @@ function openTasaRefund(mode){
       <h3 style="margin:0;color:#d97706;font-family:Georgia,serif">${modalTitle}</h3>
       <button data-close style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer">×</button>
     </div>
-    <div style="background:rgba(217,119,6,.1);border:1px solid #d97706;border-radius:8px;padding:10px 14px;color:#fbbf24;font-size:12.5px;line-height:1.55;margin-bottom:12px">
+    <div id="trHelp" style="background:rgba(217,119,6,.1);border:1px solid #d97706;border-radius:8px;padding:10px 14px;color:#fbbf24;font-size:12.5px;line-height:1.55;margin-bottom:12px">
       ${modalHelp}
     </div>
+    ${isImp ? `<div style="display:flex;gap:8px;margin-bottom:10px">
+      <button type="button" data-tr-mode="client" data-testid="refund-mode-client" style="flex:1;padding:10px;border-radius:8px;border:2px solid #d97706;background:#d97706;color:#fff;font-weight:800;font-size:13px;cursor:pointer">👤 De un cliente</button>
+      <button type="button" data-tr-mode="free" data-testid="refund-mode-free" style="flex:1;padding:10px;border-radius:8px;border:2px solid #475569;background:transparent;color:#cbd5e1;font-weight:800;font-size:13px;cursor:pointer">📄 Sin cliente (recibo, otro…)</button>
+    </div>
+    <div id="trFree" data-testid="refund-free-form" style="display:none;border:1px solid #475569;border-radius:8px;padding:12px;margin-bottom:6px">
+      <div style="color:#94a3b8;font-size:12px;line-height:1.5;margin-bottom:10px">Para devoluciones que no son de un cliente del centro (un recibo del banco, una compra, etc.). Sale el dinero de la forma de pago que elijas.</div>
+      <label style="display:block;font-size:11px;color:#94a3b8;font-weight:800;letter-spacing:1px;margin-bottom:4px">📝 CONCEPTO</label>
+      <input id="trFreeConcept" type="text" data-testid="refund-free-concept" placeholder="Ej: Recibo devuelto banco · Devolución compra…" autocomplete="off" style="width:100%;padding:10px;background:#0f172a;border:1px solid #475569;border-radius:6px;color:#e2e8f0;font-size:14px;box-sizing:border-box;margin-bottom:10px"/>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div><label style="display:block;font-size:11px;color:#fbbf24;font-weight:800;letter-spacing:1px;margin-bottom:4px">💶 IMPORTE</label>
+          <input id="trFreeAmt" type="number" step="0.01" min="0" data-testid="refund-free-amount" placeholder="0,00" style="width:100%;padding:10px;background:#0f172a;border:2px solid #d97706;border-radius:6px;color:#fbbf24;font-size:16px;font-weight:800;text-align:center;box-sizing:border-box"/></div>
+        <div><label style="display:block;font-size:11px;color:#94a3b8;font-weight:800;letter-spacing:1px;margin-bottom:4px">💳 SALE DE</label>
+          <select id="trFreeFp" data-testid="refund-free-fp" style="width:100%;padding:10px;background:#0f172a;border:1px solid #475569;border-radius:6px;color:#e2e8f0;font-size:14px;box-sizing:border-box"><option value="E">Efectivo (caja)</option><option value="T">Tarjeta (banco)</option><option value="B">Bizum (banco)</option><option value="X">Transferencia / recibo (banco)</option></select></div>
+      </div>
+      <button id="trFreeSave" type="button" data-testid="refund-free-save" style="width:100%;padding:12px;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;border:none;border-radius:8px;font-weight:800;font-size:14px;cursor:pointer">💾 Registrar devolución</button>
+    </div>` : ''}
+    <div id="trClient">
     <input id="trSearch" type="text" placeholder="🔎 Nombre o DNI del cliente…" autofocus autocomplete="off" style="width:100%;padding:11px 14px;background:#0f172a;border:2px solid #d97706;border-radius:8px;color:#e2e8f0;font-size:14px;box-sizing:border-box;margin-bottom:10px;text-transform:uppercase"/>
     <div id="trResults" style="flex:1;overflow:auto;padding:4px 2px 6px 0;min-height:120px;max-height:340px"></div>
     <div id="trAction" style="display:none;border-top:1px dashed #475569;padding-top:12px;margin-top:6px">
@@ -5471,6 +5498,7 @@ function openTasaRefund(mode){
         <div id="trTotal" data-testid="refund-total" style="display:none;margin-top:8px;text-align:right;color:#fed7aa;font-size:13px"></div>
       </div>
       <button id="trSave" data-testid="tasa-refund-save" style="width:100%;padding:12px;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;border:none;border-radius:8px;font-weight:800;font-size:14px;cursor:pointer">💾 Registrar devolución</button>
+    </div>
     </div>
   </div>`;
   document.body.appendChild(back);
@@ -5552,6 +5580,28 @@ function openTasaRefund(mode){
   back.querySelector('#trAmt').addEventListener('input', updTotal);
   back.querySelector('#trTasaAmt').addEventListener('input', updTotal);
   back.querySelector('#trSearch').addEventListener('input', ev => doSearch(ev.target.value));
+  // 📄 Devolución sin cliente: un gasto marcado como devolución, sin tocar ninguna ficha
+  if(isImp){
+    const setMode = m => {
+      back.querySelectorAll('[data-tr-mode]').forEach(b => { const on = b.dataset.trMode === m; b.style.background = on ? '#d97706' : 'transparent'; b.style.borderColor = on ? '#d97706' : '#475569'; b.style.color = on ? '#fff' : '#cbd5e1'; });
+      back.querySelector('#trFree').style.display = m === 'free' ? 'block' : 'none';
+      back.querySelector('#trClient').style.display = m === 'free' ? 'none' : 'block';
+      back.querySelector('#trHelp').style.display = m === 'free' ? 'none' : 'block';
+      setTimeout(() => back.querySelector(m === 'free' ? '#trFreeConcept' : '#trSearch').focus(), 30);
+    };
+    back.querySelectorAll('[data-tr-mode]').forEach(b => b.onclick = () => setMode(b.dataset.trMode));
+    back.querySelector('#trFreeSave').onclick = () => {
+      const concept = (back.querySelector('#trFreeConcept').value || '').trim();
+      const a = Math.round((+back.querySelector('#trFreeAmt').value || 0) * 100) / 100;
+      if(!concept){ toast('Escribe el concepto de la devolución'); return; }
+      if(a <= 0){ toast('Introduce un importe válido'); return; }
+      const fpF = back.querySelector('#trFreeFp').value;
+      entriesOf(currentDate).push({ id: uid(), kind: 'DH', tipo: 'DEBE', grupo: '-', nombre: `↩ Devolución · ${concept}`,
+        importe: a, descuento: 0, tasa: 0, fp: fpF, fpTasa: '', retorno: false, _freeRefund: true });
+      saveState(); render(); back.remove();
+      toast(`↩ Devolución de ${fmt(a)} registrada (${fpF === 'E' ? 'sale de caja' : 'sale del banco'})`, 4500);
+    };
+  }
   doSearch('');
   back.querySelector('#trSave').onclick = () => {
     if(!selected){ toast('Selecciona una entrada primero'); return; }
@@ -5825,6 +5875,8 @@ function render(){$('#fecha').value=currentDate;const list=entriesOf(currentDate
   }
   const tipoTag = e.kind==='DH' && e._internal
     ? `<span class="tag" style="background:#7c2d12;color:#fed7aa;border:1px solid #f97316">🔁 TRASPASO</span>`
+    : e.kind==='DH' && e._freeRefund
+    ? `<span class="tag" style="background:#7f1d1d;color:#fecaca;border:1px solid #ef4444">↩ DEVOLUCIÓN</span>`
     : e.kind==='DH' && e._tasaRefund
     ? `<span class="tag" style="background:#78350f;color:#fde68a;border:1px solid #d97706">↩ DEVOLUCIÓN ${(e.fp==='E'?'E':(e.fp==='X'?'T':(e.fp==='B'?'B':(e.fp==='T'?'T':e.fp))))}</span>`
     : e.kind==='DH' && e._hnBruto
@@ -8281,6 +8333,12 @@ function generateLedgerEntries(dateFrom,dateTo,company){
     if(date<dateFrom||date>dateTo)return;
     const dfDay=parseFloat(dfMap[date]||0);
     const useDf=dfDay>0;
+    // 📒 Libro contable: cada ficha figura con lo que REALMENTE se cobró ese día (antes de
+    // devoluciones); la devolución es un asiento aparte (708) el día en que se devuelve.
+    arr=(arr||[]).map(e=>{ if(!e||e.kind==='DH'||!Array.isArray(e._refunds)||!e._refunds.length) return e;
+      const ri=e._refunds.filter(r=>r&&r.kind==='importe').reduce((a,r)=>a+(+r.amount||0),0);
+      const rt=e._refunds.filter(r=>r&&r.kind!=='importe').reduce((a,r)=>a+(+r.amount||0),0);
+      return Object.assign({},e,{importe:Math.round(((+e.importe||0)+ri)*100)/100,tasa:Math.round(((+e.tasa||0)+rt)*100)/100}); });
     if(aggregate){
       // C.B agregat: només 2 nivells de detall al mode Llibreta — el DEBE per compte físic (Caixa/Banc)
       // i el HABER consolidat a "705 Ingressos". La separació ingressos/tasas es veu a la secció principal.
@@ -8295,7 +8353,6 @@ function generateLedgerEntries(dateFrom,dateTo,company){
       // Càlcul de autoT del dia (per la reclassificació datàfon)
       let autoT=0;
       arr.forEach(e=>{if(e.retorno||e.kind==='DH')return;if(e.fp==='T')autoT+=(e.importe-(e.descuento||0));if((e.fpTasa||e.fp)==='T')autoT+=(e.tasa||0)});
-      { const _ta=computeTotals(arr); autoT+=_ta.cardAdj+_ta.cardAdjTasa; }
       arr.forEach(e=>{
         if(e.retorno)return;
         // 💼 BRUTO IRPF: NUNCA aparece en el libro contable (informativo solo para IRPF)
@@ -8331,6 +8388,10 @@ function generateLedgerEntries(dateFrom,dateTo,company){
             return;
           }
           // Els DEBE/HABER manuals apareixen com a LÍNIES SEPARADES (no s'agrupen amb els ingressos del programa DGT)
+          if(e._freeRefund && e.tipo==='DEBE'){
+            expenseRows.push({date,concepto:`${e.nombre||'↩ Devolución'}`,debeAcct:'708 Devoluciones ventas',debeAmt:e.importe,haberAcct:acct,haberAmt:e.importe});
+            return;
+          }
           if(e.tipo==='HABER'){
             expenseRows.push({date,concepto:`Ingreso manual: ${e.nombre||'—'}`,debeAcct:acct,debeAmt:e.importe,haberAcct:'705 Ingresos servicios',haberAmt:e.importe});
           }else{
@@ -8408,7 +8469,7 @@ function generateLedgerEntries(dateFrom,dateTo,company){
           if(e.tipo==='HABER'){
             rows.push({date,concepto:e.nombre||'Ingreso',debeAcct:acct,debeAmt:e.importe,haberAcct:'705 Ingresos servicios',haberAmt:e.importe});
           }else{
-            rows.push({date,concepto:e.nombre||'Gasto',debeAcct:'629 Otros servicios',debeAmt:e.importe,haberAcct:acct,haberAmt:e.importe});
+            rows.push({date,concepto:e.nombre||'Gasto',debeAcct:e._freeRefund?'708 Devoluciones ventas':'629 Otros servicios',debeAmt:e.importe,haberAcct:acct,haberAmt:e.importe});
           }
         }else{
           const importeNeto=e.importe-(e.descuento||0);
@@ -8419,7 +8480,6 @@ function generateLedgerEntries(dateFrom,dateTo,company){
       // autoT per la reclassificació datàfon (ESPORT també)
       var autoTe=0;
       arr.forEach(e=>{if(e.retorno||e.kind==='DH')return;if(e.fp==='T')autoTe+=(e.importe-(e.descuento||0));if((e.fpTasa||e.fp)==='T')autoTe+=(e.tasa||0)});
-      { const _ta=computeTotals(arr); autoTe+=_ta.cardAdj+_ta.cardAdjTasa; }
       // Datàfon manual ESPORT: emet una única línia de reclassificació (compensada) al final del dia.
       // (Al detall d'Esport es manté cada revisió amb el seu compte, no es redistribueix a dins.)
       if(useDf){

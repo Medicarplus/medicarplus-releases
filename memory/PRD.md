@@ -96,3 +96,7 @@ Full-stack POS and management application for medical driver-license centers.
   FIX contable: devoluciones con datáfono manual movían dinero de Caja a Banco. computeTotals añade t.cardAdj/t.cardAdjTasa y TODAS las comparaciones con datáfono las usan (cierre, saldo, caja física, cuadre, historial, libreta/exports, informe anual). Matriz 37/37 PASS.
   4) Muestra visual de colores de pestañas: /pestanas-ejemplos.html (A,B,C,D + mayúsculas). PENDIENTE elección del usuario.
   5) Devolución E1: casilla «Devolver también la tasa DGT» (toda o parte) → 2 asientos separados (importe + tasa), cada uno con su F.Pago original. Probado: caja/banco correctos.
+  6) Devolución «Sin cliente (recibo, otro…)»: DEBE _freeRefund, sale de la F.Pago elegida, cuenta 708, etiqueta ↩ DEVOLUCIÓN. Probado caja/banco.
+  7) Pestañas estilo B (rellenas verde/azul/rojo) en MAYÚSCULAS (CSS .tabs button[data-tab]).
+  8) AUDITORÍA CONTABLE /app/memory/money_audit.js (ejecutar con page.evaluate): modelo independiente de dinero real vs SALDO, PANEL cierre, LIBRETA (570/572) y CUADRE en 15 escenarios E1/E2 → 58/58 PASS. Encontrado y corregido: Libreta registraba las fichas con importe ya reducido por devoluciones (doble resta) → ahora usa importe original + asiento 708 el día de la devolución.
+  NOTA: responder SIEMPRE en español al usuario (también en el resumen final).
