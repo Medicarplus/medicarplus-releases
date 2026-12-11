@@ -104,3 +104,4 @@ Full-stack POS and management application for medical driver-license centers.
   10) Copias: caja.lang y caja.billing.email.v1 ya no excluidos; nube incluye mb.*. Prueba ida/vuelta 31 claves (ambas empresas, precios, chips, config, saldos, reserva, IRPF, plantillas, calendarios, privacidad) → idéntico. Excluidas a propósito: licencia/install_id (van en metadatos de migración), claves de terceros (Gemini/Twilio), cachés, empresa abierta.
   11) Novedades v2.4.2 (CHANGELOG) para cliente; versión web fallback 2.4.2 · build 11.12. package.json 2.4.2.
   12) Versión final publicada como v2.4.3 (package.json + CHANGELOG).
+  13) Empresa 2: oculto chip «Devolución tasa DGT»; solo el rojo «↩ Devolución» (importe/sin cliente).

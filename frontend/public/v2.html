@@ -1986,9 +1986,11 @@ function applyCompanyUI(){
       ? 'Devuelve parte de un importe cobrado anteriormente por una revisión/certificado.'
       : 'Devuelve parte de una tasa DGT cobrada anteriormente (ej: tasa quedó en menos por menos años del carnet)';
   }
-  // Empresa 2 ya usa el chip anterior como «Devolución» de importe
+  // Empresa 2 no es Tráfico: sin «Devolución tasa DGT», solo el chip rojo «↩ Devolución»
   const _impRefChip = document.querySelector('#chips-dh .chip[data-role="importe-refund"]');
-  if(_impRefChip) _impRefChip.style.display = isC ? 'none' : '';
+  if(_impRefChip) _impRefChip.style.display = '';
+  const _tasaRefChip = document.querySelector('#chips-dh .chip[data-role="tasa-refund"]');
+  if(_tasaRefChip) _tasaRefChip.style.display = isC ? 'none' : '';
   // Socis (opcionals): mostra tants inputs de % com socis configurats. Si no n'hi ha, s'amaga.
   const parts=(window.CFG&&Array.isArray(CFG.partners))?CFG.partners:[];
   document.querySelectorAll('.partner-input').forEach(el=>{
