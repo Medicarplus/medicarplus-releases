@@ -17544,7 +17544,7 @@ try{setInterval(function(){try{window.updateTrialBadge()}catch(e){}}, 60000)}cat
 // Mostra la versió del programa a la cantonada superior dreta (des d'Electron via preload)
 (function initVersion(){
   try{
-    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.4.3';
+    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.4.4';
     var isElectron = !!(window.appInfo && window.appInfo.isDesktop);
     var HTML_BUILD = '11.12'; // fecha de publicación de este v2.html (dd.mm) para diagnóstico
     var el = document.getElementById('appVersion');
@@ -17562,7 +17562,7 @@ const LAST_SEEN_VERSION_KEY = 'caja.last_seen_version';
 // IMPORTANT: L'ordre importa. La primera entrada ha de ser la MÉS RECENT.
 // Cada versió té: { version, date (dd/mm/aaaa), highlights (array de strings HTML curts) }
 const CHANGELOG = [
-  { version:'2.4.3', date:'11/12/2026', highlights:[
+  { version:'2.4.4', date:'11/12/2026', highlights:[
     '↩ <b>Nuevo botón «Devolución»</b> en Ingresos / Gastos: busca al cliente, indica cuánto le devuelves y, si quieres, marca <b>«Devolver también la tasa DGT»</b> (entera o una parte). La ficha original se corrige sola y el día de hoy queda registrado.',
     '📄 <b>Devoluciones sin cliente</b>: dentro de «Devolución», elige <b>«Sin cliente (recibo, otro…)»</b> para devolver un recibo del banco u otra cosa. Escribes el concepto, el importe y si sale de la caja o del banco.',
     '🏢 <b>Precios separados por empresa</b>: en ⚙️ Configuración → Precios, cada empresa tiene sus propias reglas. Lo que configures en la Empresa 1 no afecta a la Empresa 2 ni al revés.',

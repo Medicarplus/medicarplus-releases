@@ -105,3 +105,4 @@ Full-stack POS and management application for medical driver-license centers.
   11) Novedades v2.4.2 (CHANGELOG) para cliente; versión web fallback 2.4.2 · build 11.12. package.json 2.4.2.
   12) Versión final publicada como v2.4.3 (package.json + CHANGELOG).
   13) Empresa 2: oculto chip «Devolución tasa DGT»; solo el rojo «↩ Devolución» (importe/sin cliente).
+  14) Versión v2.4.4 (incluye chip E2 solo Devolución).
