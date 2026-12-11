@@ -1,0 +1,29 @@
+{
+  "summary": "Final regression of v2.html (v2.4.2), frontend only, via Playwright at the public URL. All 9 requested items PASS: filled uppercase colored tabs on one line that switch correctly; red '↩ Devolución' chip; Revisiones chips without prices that still fill #p-importe (Fotos 4, C.Oficial 20, Certificado 66.5); 'De un cliente' refund (list collapses, Cambiar cliente, tasa check prefilled 9.83, total 29,83 €, two DH rows today, original importe 46.5 and tasa 0, oversize/oversize-tasa/zero amounts blocked with toast); 'Sin cliente' refund (empty concept and 0 amount blocked, entry '↩ Devolución · TEST_Recibo banco' fp X with ↩ DEVOLUCIÓN tag); at 1280x700 with 35 results the save button is in the viewport (importe, tasa and free modes); tariff rules isolated per company with the correct badge; What's new shows v2.4.2 in Spanish and closes with Entendido; money_audit.js 58 pass / 0 fail; the only console error on load is the expected 404.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Entries table: free refund row", "issue": "A 'Sin cliente' refund (DH DEBE, _freeRefund) shows its importe as '12,50 €' in neutral color with no minus sign. Client refunds show '−20,00 €' in red. The accounting is correct (audit passes), only the display differs.", "selector": "#entries tr (row '↩ Devolución · <concept>')", "priority": "LOW"},
+      {"component": "Cierre del día: Devoluciones box", "issue": "The 'Devoluciones (n)' box counts only client refunds (_tasaRefund). Free refunds are left out (it showed (2) −29,83 € with a 12,50 € free refund on the same day). Possibly intended, but the user may find it inconsistent.", "selector": "#sumBox", "priority": "LOW"},
+      {"component": "Empresa 2 chips-dh", "issue": "In cempla the '↩ Devolución tasa DGT' chip is still visible. Empresa 2 has no DGT tasas, and openTasaRefund forces importe mode there, so it does exactly the same as '↩ Devolución'. This is a duplicate and confusing chip. Consider hiding it when currentCompany==='cempla'.", "selector": "#chips-dh .chip[data-role=tasa-refund]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: display free refunds as a red negative amount, like client refunds",
+    "Optional: include free refunds in the 'Devoluciones' box or label the difference",
+    "Optional: hide the 'Devolución tasa DGT' chip in Empresa 2"
+  ],
+  "critical_code_review_comments": [
+    "openTasaRefund: an entry with an existing descuento allows a refund up to importe-descuento, and _importeOrig is kept. This is fine and the audit covers it.",
+    "v2.html is 20.6k lines in a single file, which is hard to maintain (not a release blocker)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks"},
+  "seed_data_creation": "Only in the ephemeral browser localStorage (GARCIA LOPEZ, ANA entry, 35 MARTINEZ TEST entries, TEST_Canje tariff rule). No server data touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Remove the license overlay via JS (see the request). money_audit.js changes state and sets currentCompany directly, so run it last. Tariff keys: caja.tarifas.rules.v1 / caja.cempla.tarifas.rules.v1. Refund modal ids: #trSearch #trResults #trAmt #trTasaChk; data-testids refund-*, tasa-refund-save."
+}
