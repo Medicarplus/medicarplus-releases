@@ -345,6 +345,8 @@
   .pill{padding:2px 8px;border-radius:6px;background:#202531;border:1px solid #2a3040;font-size:11px;color:var(--muted)}
   .modal-back{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:1000;backdrop-filter:blur(4px)}
   .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;max-width:460px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  /* Ninguna ventana puede quedar cortada: si no cabe en pantalla, se desplaza */
+  @media screen{.modal{max-height:94vh;overflow-y:auto;box-sizing:border-box}}
   .modal h3{margin:0 0 10px 0;font-size:18px}
   .modal p{color:var(--muted);margin:0 0 18px 0;line-height:1.5}
   .modal .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
@@ -2054,6 +2056,8 @@ async function printHtml(html, opts){
   const ERR = (msg, err) => { try{ console.error('[printHtml]', msg, err||''); }catch(e){} };
   try{
     if(!html || typeof html!=='string'){toast('❌ No hi ha res per descarregar');return}
+    // Si el documento pide A4 horizontal en su @page, el PDF se genera en horizontal
+    if(opts.landscape == null && /@page\s*\{[^}]*size\s*:\s*A4\s+landscape/i.test(html)) opts = Object.assign({}, opts, {landscape:true});
     LOG('start · length='+html.length+' landscape='+!!opts.landscape);
 
     // 1) Nom del fitxer
@@ -2170,6 +2174,10 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
   // Força reflow abans de renderitzar
   wrapper.offsetHeight; // eslint-disable-line no-unused-expressions
   LOG('wrapper attached · size='+wrapper.scrollWidth+'x'+wrapper.scrollHeight);
+  // 📐 Nada cortado: si alguna tabla es más ancha que el A4, se captura todo el ancho
+  //   y el PDF lo reduce para que quepa entero en la página.
+  const CAP_W = Math.max(A4_W_PX, wrapper.scrollWidth);
+  if(CAP_W > A4_W_PX){ wrapper.style.width = CAP_W+'px'; wrapper.offsetHeight; LOG('wide content → capture width '+CAP_W); }
 
   let margin=isLandscape?[8,8,8,8]:[15,12,15,12];
   try{
@@ -2197,9 +2205,9 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
       y: 0,
       scrollX: 0,
       scrollY: 0,
-      width: A4_W_PX,
+      width: CAP_W,
       height: Math.max(wrapper.scrollHeight, 300),
-      windowWidth: A4_W_PX,
+      windowWidth: CAP_W,
       windowHeight: Math.max(wrapper.scrollHeight, 300),
     },
     jsPDF: {
@@ -2208,7 +2216,7 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
       orientation: isLandscape ? 'landscape' : 'portrait',
       compress: true,
     },
-    pagebreak: { mode: ['css', 'legacy'] },
+    pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'img', 'svg', 'canvas', 'h1', 'h2', 'h3', 'h4', '.kpi', '.pdf-section-sm'] },
   };
 
   // Timeout de seguretat: si passa >20s, aborta i cau al fallback.
@@ -5477,7 +5485,7 @@ function openTasaRefund(mode){
     </div>` : ''}
     <div id="trClient">
     <input id="trSearch" type="text" placeholder="🔎 Nombre o DNI del cliente…" autofocus autocomplete="off" style="width:100%;padding:11px 14px;background:#0f172a;border:2px solid #d97706;border-radius:8px;color:#e2e8f0;font-size:14px;box-sizing:border-box;margin-bottom:10px;text-transform:uppercase"/>
-    <div id="trResults" style="flex:1;overflow:auto;padding:4px 2px 6px 0;min-height:120px;max-height:340px"></div>
+    <div id="trResults" style="overflow:auto;padding:4px 2px 6px 0;min-height:60px;max-height:min(300px,38vh)"></div>
     <div id="trAction" style="display:none;border-top:1px dashed #475569;padding-top:12px;margin-top:6px">
       <div id="trPicked" style="background:#0f172a;border:1px solid #d97706;border-radius:6px;padding:8px 12px;font-size:12px;color:#fed7aa;margin-bottom:10px"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
@@ -5511,6 +5519,7 @@ function openTasaRefund(mode){
   const norm = s => String(s||'').toUpperCase().replace(/\s+/g,' ').trim();
   const doSearch = (q) => {
     const nq = norm(q);
+    results.style.display = '';
     if(!nq){ results.innerHTML = '<div class="empty" style="padding:20px;text-align:center;color:#7a8394;font-size:12px">Escribe nombre o DNI para buscar…</div>'; return; }
     const all = [];
     Object.entries(state.byDate||{}).forEach(([d,arr])=>{
@@ -5553,6 +5562,10 @@ function openTasaRefund(mode){
         const curLbl = isImp ? 'cobrado actual' : 'tasa actual';
         picked.innerHTML = `✅ <b>${escapeHtml(e.nombre)}</b>${e.dni?` (${escapeHtml(e.dni)})`:''} · ${dispDate} · ${curLbl} <b style="color:#fbbf24">${fmt(curVal)}</b>`;
         action.style.display='block';
+        // Cliente elegido: se recoge la lista para que todo el formulario quepa en pantalla
+        results.style.display = 'none';
+        picked.innerHTML += ` <button type="button" data-tr-change style="margin-left:8px;padding:3px 10px;background:transparent;border:1px solid #d97706;color:#fbbf24;border-radius:5px;font-size:11px;cursor:pointer">Cambiar cliente</button>`;
+        picked.querySelector('[data-tr-change]').onclick = () => { results.style.display = ''; action.style.display = 'none'; selected = null; back.querySelector('#trSearch').focus(); };
         // Devolución de importe en Empresa 1: opción de devolver también la tasa DGT
         const _tw = back.querySelector('#trTasaWrap'), _tasaNow = +e.tasa || 0;
         back.querySelector('#trTasaChk').checked = false;
