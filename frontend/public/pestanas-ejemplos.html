@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediCar Plus · Ejemplos de pestañas</title>
+<style>
+  :root{--g:#22c55e;--b:#3b82f6;--r:#ef4444;--bg:#0e1117;--panel:#141821;--line:#262b36;--muted:#94a3b8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:#e2e8f0;font-family:"Segoe UI",system-ui,sans-serif;padding:28px 24px 60px}
+  h1{font-family:Georgia,serif;color:#f5b301;font-size:26px;margin:0 0 6px}
+  .intro{color:var(--muted);font-size:14px;margin:0 0 18px;max-width:760px;line-height:1.55}
+  .toggle{display:inline-flex;align-items:center;gap:10px;background:#1a1f2b;border:1px solid #334155;border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700;font-size:13px;margin-bottom:26px;user-select:none}
+  .toggle input{width:18px;height:18px;accent-color:#f5b301}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:26px;overflow:hidden;max-width:980px}
+  .card-h{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .badge{background:#f5b301;color:#0f172a;font-weight:900;border-radius:8px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}
+  .card-h b{font-size:15px}
+  .card-h span{color:var(--muted);font-size:12.5px}
+  .demo{padding:16px 16px 0}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:0}
+  .tabs button{font-family:inherit;cursor:pointer;font-size:13.5px;font-weight:700;transition:background-color .2s,color .2s,transform .2s,box-shadow .2s,border-color .2s}
+  .content{padding:14px 2px 18px;color:var(--muted);font-size:12.5px}
+  body.upper .tabs button{text-transform:uppercase;letter-spacing:.6px;font-size:12.5px}
+
+  /* Actual */
+  .v0 button{border:none;background:transparent;color:var(--muted);padding:12px 18px;border-radius:10px 10px 0 0;border-bottom:3px solid transparent}
+  .v0 button.on[data-c=g]{color:#3ddc97;border-bottom-color:#3ddc97;background:rgba(61,220,151,.1)}
+  .v0 button.on[data-c=b]{color:#5aa9ff;border-bottom-color:#5aa9ff;background:rgba(90,169,255,.1)}
+  .v0 button.on[data-c=r]{color:#ff8a5a;border-bottom-color:#ff8a5a;background:rgba(255,138,90,.1)}
+
+  /* A · Texto de color siempre */
+  .v1 button{border:none;background:transparent;padding:12px 18px;border-radius:10px 10px 0 0;border-bottom:3px solid transparent;opacity:.75}
+  .v1 button[data-c=g]{color:var(--g)} .v1 button[data-c=b]{color:var(--b)} .v1 button[data-c=r]{color:var(--r)}
+  .v1 button:hover{opacity:1}
+  .v1 button.on{opacity:1}
+  .v1 button.on[data-c=g]{border-bottom-color:var(--g);background:rgba(34,197,94,.12)}
+  .v1 button.on[data-c=b]{border-bottom-color:var(--b);background:rgba(59,130,246,.12)}
+  .v1 button.on[data-c=r]{border-bottom-color:var(--r);background:rgba(239,68,68,.12)}
+
+  /* B · Pestañas rellenas */
+  .v2 .tabs{border-bottom:none;gap:6px}
+  .v2 button{border:1px solid transparent;padding:12px 20px;border-radius:10px 10px 0 0;color:#fff}
+  .v2 button[data-c=g]{background:rgba(34,197,94,.22);border-color:rgba(34,197,94,.45)}
+  .v2 button[data-c=b]{background:rgba(59,130,246,.22);border-color:rgba(59,130,246,.45)}
+  .v2 button[data-c=r]{background:rgba(239,68,68,.22);border-color:rgba(239,68,68,.45)}
+  .v2 button.on[data-c=g]{background:var(--g);box-shadow:0 -4px 14px rgba(34,197,94,.35)}
+  .v2 button.on[data-c=b]{background:var(--b);box-shadow:0 -4px 14px rgba(59,130,246,.35)}
+  .v2 button.on[data-c=r]{background:var(--r);box-shadow:0 -4px 14px rgba(239,68,68,.35)}
+  .v2 .content{border-top:3px solid var(--sel,#334155)}
+
+  /* C · Botones píldora (como los chips) */
+  .v3 .tabs{border-bottom:none;gap:10px;padding-bottom:4px}
+  .v3 button{border:1.5px solid;padding:10px 22px;border-radius:999px;background:transparent}
+  .v3 button[data-c=g]{border-color:var(--g);color:#86efac}
+  .v3 button[data-c=b]{border-color:var(--b);color:#93c5fd}
+  .v3 button[data-c=r]{border-color:var(--r);color:#fca5a5}
+  .v3 button:hover{transform:translateY(-1px)}
+  .v3 button.on{color:#fff}
+  .v3 button.on[data-c=g]{background:linear-gradient(135deg,#16a34a,#22c55e);box-shadow:0 4px 14px rgba(34,197,94,.45)}
+  .v3 button.on[data-c=b]{background:linear-gradient(135deg,#2563eb,#3b82f6);box-shadow:0 4px 14px rgba(59,130,246,.45)}
+  .v3 button.on[data-c=r]{background:linear-gradient(135deg,#dc2626,#ef4444);box-shadow:0 4px 14px rgba(239,68,68,.45)}
+
+  /* D · Franja de color arriba */
+  .v4 .tabs{gap:0}
+  .v4 button{border:none;border-top:4px solid;background:#10141c;color:#cbd5e1;padding:12px 22px;flex:1;min-width:200px;text-align:left}
+  .v4 button+button{border-left:1px solid var(--line)}
+  .v4 button[data-c=g]{border-top-color:var(--g)} .v4 button[data-c=b]{border-top-color:var(--b)} .v4 button[data-c=r]{border-top-color:var(--r)}
+  .v4 button .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:middle}
+  .v4 button[data-c=g] .dot{background:var(--g)} .v4 button[data-c=b] .dot{background:var(--b)} .v4 button[data-c=r] .dot{background:var(--r)}
+  .v4 button.on{color:#fff}
+  .v4 button.on[data-c=g]{background:rgba(34,197,94,.16)}
+  .v4 button.on[data-c=b]{background:rgba(59,130,246,.16)}
+  .v4 button.on[data-c=r]{background:rgba(239,68,68,.16)}
+  .foot{color:#64748b;font-size:12px;max-width:760px;line-height:1.55}
+</style>
+</head>
+<body>
+  <h1>Ejemplos de color para las 3 pestañas</h1>
+  <p class="intro">Solo es una muestra visual, no cambia nada del programa. Haz clic en las pestañas de cada ejemplo para ver cómo se ve la seleccionada. Marca la casilla para verlo todo en <b>MAYÚSCULAS</b>. Después dime qué letra te gusta (A, B, C o D) y si con mayúsculas o no.</p>
+  <label class="toggle" data-testid="toggle-upper"><input type="checkbox" id="upper"> Ver en MAYÚSCULAS</label>
+
+  <div id="list"></div>
+
+  <p class="foot">Verde = Tráfico · Azul = Revisiones / Certificados / Otros · Rojo = Ingresos / Gastos.</p>
+
+<script>
+  const V = [
+    ['v0','Actual','Como está ahora: gris y solo se colorea la pestaña elegida.'],
+    ['v1','A · Texto de color','Cada pestaña siempre tiene su color; la elegida se subraya y se ilumina.'],
+    ['v2','B · Pestañas rellenas','Fondo de color suave en las tres; la elegida queda con su color lleno.'],
+    ['v3','C · Botones redondeados','Igual que los botones de acceso rápido; la elegida se rellena con brillo.'],
+    ['v4','D · Franja de color arriba','Una línea de color encima de cada pestaña, ocupando todo el ancho.'],
+  ];
+  const T = [['g','Tráfico (Renov/Exped)'],['b','Revisiones / Certificados / Otros'],['r','Ingresos / Gastos']];
+  const SEL = {g:'#22c55e',b:'#3b82f6',r:'#ef4444'};
+  document.getElementById('list').innerHTML = V.map(([cls,title,desc],vi)=>`
+    <div class="card ${cls}" data-testid="example-${cls}">
+      <div class="card-h"><div class="badge">${vi===0?'·':title[0]}</div><div><b>${title}</b><br><span>${desc}</span></div></div>
+      <div class="demo">
+        <div class="tabs">${T.map(([c,l],i)=>`<button data-c="${c}" class="${i===0?'on':''}" data-testid="${cls}-tab-${c}">${cls==='v4'?'<span class="dot"></span>':''}${l}</button>`).join('')}</div>
+        <div class="content" style="--sel:${SEL.g}">Contenido de la pestaña seleccionada…</div>
+      </div>
+    </div>`).join('');
+  document.querySelectorAll('.card').forEach(card=>{
+    card.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+      card.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+      card.querySelector('.content').style.setProperty('--sel',SEL[b.dataset.c]);
+    });
+  });
+  document.getElementById('upper').onchange=e=>document.body.classList.toggle('upper',e.target.checked);
+</script>
+</body>
+</html>

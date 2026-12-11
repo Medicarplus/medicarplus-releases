@@ -638,7 +638,7 @@
       if(k === 'caja.stats.v1'){ out[k] = _mergeStatsV1(lv, rv); return; }
       if(k === 'caja.irpf.v1'){  out[k] = _mergeIrpfV1(lv, rv);  return; }
       if(k === 'caja.calendar.urls.v1' || k === 'caja.cempla.calendar.urls.v1'){ out[k] = _mergeArrayByField(lv, rv, 'url'); return; }
-      if(k === 'caja.tarifas.rules.v1'){ out[k] = _mergeArrayByField(lv, rv, 'id');  return; }
+      if(k === 'caja.tarifas.rules.v1' || k === 'caja.cempla.tarifas.rules.v1'){ out[k] = _mergeArrayByField(lv, rv, 'id');  return; }
       // Objetos "aliases/overrides": merge superficial (campos nuevos entran, los existentes se preservan)
       if(k === 'caja.stats.aliases.v1' || k === 'caja.stats.traffic.overrides.v1' || k === 'caja.cuadre.overrides.v1' || k === 'caja.config.v1'){
         if(lv && rv && typeof lv === 'object' && typeof rv === 'object' && !Array.isArray(lv) && !Array.isArray(rv)){
@@ -1265,33 +1265,33 @@
         <div class="body tab" id="tab-priv" style="display:none">
           <div class="chip-row" id="chips-priv">
             <span class="chip active" data-c="Revisión privada">Revisión privada</span>
-            <span class="chip" data-c="C.Oficial" data-preu="20">C.Oficial (20€)</span>
-            <span class="chip" data-c="Fotos" data-preu="4">Fotos (4€)</span>
-            <span class="chip" data-c="Certificado" data-preu="66.5">Certificado (66,50€)</span>
-            <span class="chip" data-c="Duplicado" data-preu="25">Duplicado (25€)</span>
+            <span class="chip" data-c="C.Oficial" data-preu="20">C.Oficial</span>
+            <span class="chip" data-c="Fotos" data-preu="4">Fotos</span>
+            <span class="chip" data-c="Certificado" data-preu="66.5">Certificado</span>
+            <span class="chip" data-c="Duplicado" data-preu="25">Duplicado</span>
             <span class="chip" data-c="Informe">Informe</span>
             <span class="chip" data-c="Psicotécnico">Psicotécnico</span>
             <span class="chip" data-c="Otro">Otro</span>
             <button class="chip-config-btn" data-chips-row="priv" title="Configurar chips" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:50%;width:24px;height:24px;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-left:4px" data-testid="chips-config-priv">⚙️</button>
           </div>
           <div class="chip-row" id="chips-priv-cempla" style="display:none">
-            <span class="chip active" data-c="Recon. C/Dte" data-preu="40.00" data-split="45-45-10" data-label-ca="Recon. C/Dte (40€)" data-label-es="Recon. C/Dto (40€)">Recon. C/Dto (40€)</span>
-            <span class="chip" data-c="Recon. C" data-preu="40.00" data-split="45-45-10" data-label-ca="Recon. C (40€)" data-label-es="Recon. C (40€)">Recon. C (40€)</span>
-            <span class="chip" data-c="Recon. P.Esforç" data-preu="77.00" data-split="45-45-10" data-label-ca="P.Esforç (77€)" data-label-es="P.Esfuerzo (77€)">P.Esfuerzo (77€)</span>
-            <span class="chip" data-c="Ciclista" data-preu="40.00" data-split="50-50-0" data-label-ca="Ciclista (40€)" data-label-es="Ciclista (40€)">Ciclista (40€)</span>
-            <span class="chip" data-c="Futbol" data-preu="36.50" data-split="45-45-10" data-label-ca="Futbol (36,50€)" data-label-es="Fútbol (36,50€)">Fútbol (36,50€)</span>
-            <span class="chip" data-c="Bàsquet" data-preu="40.00" data-split="45-45-10" data-label-ca="Bàsquet (40€)" data-label-es="Baloncesto (40€)">Baloncesto (40€)</span>
-            <span class="chip" data-c="Atletisme" data-preu="40.00" data-split="45-45-10" data-label-ca="Atletisme (40€)" data-label-es="Atletismo (40€)">Atletismo (40€)</span>
-            <span class="chip" data-c="Natació" data-preu="40.00" data-split="45-45-10" data-label-ca="Natació (40€)" data-label-es="Natación (40€)">Natación (40€)</span>
-            <span class="chip" data-c="Tennis" data-preu="40.00" data-split="45-45-10" data-label-ca="Tennis (40€)" data-label-es="Tenis (40€)">Tenis (40€)</span>
-            <span class="chip" data-c="Pàdel" data-preu="40.00" data-split="45-45-10" data-label-ca="Pàdel (40€)" data-label-es="Pádel (40€)">Pádel (40€)</span>
-            <span class="chip" data-c="Muntanya" data-preu="40.00" data-split="45-45-10" data-label-ca="Muntanya (40€)" data-label-es="Montaña (40€)">Montaña (40€)</span>
-            <span class="chip" data-c="Triatló" data-preu="40.00" data-split="45-45-10" data-label-ca="Triatló (40€)" data-label-es="Triatlón (40€)">Triatlón (40€)</span>
-            <span class="chip" data-c="P.Submarina" data-preu="40.00" data-split="45-45-10" data-label-ca="P.Submarina (40€)" data-label-es="P.Submarina (40€)">P.Submarina (40€)</span>
-            <span class="chip" data-c="Submarinisme" data-preu="40.00" data-split="45-45-10" data-label-ca="Submarinisme (40€)" data-label-es="Submarinismo (40€)">Submarinismo (40€)</span>
-            <span class="chip" data-c="Handbol" data-preu="40.00" data-split="45-45-10" data-label-ca="Handbol (40€)" data-label-es="Balonmano (40€)">Balonmano (40€)</span>
-            <span class="chip" data-c="Patinatge" data-preu="40.00" data-split="45-45-10" data-label-ca="Patinatge (40€)" data-label-es="Patinaje (40€)">Patinaje (40€)</span>
-            <span class="chip" data-c="Hockey" data-preu="40.00" data-split="45-45-10" data-label-ca="Hockey (40€)" data-label-es="Hockey (40€)">Hockey (40€)</span>
+            <span class="chip active" data-c="Recon. C/Dte" data-preu="40.00" data-split="45-45-10" data-label-ca="Recon. C/Dte" data-label-es="Recon. C/Dto">Recon. C/Dto</span>
+            <span class="chip" data-c="Recon. C" data-preu="40.00" data-split="45-45-10" data-label-ca="Recon. C" data-label-es="Recon. C">Recon. C</span>
+            <span class="chip" data-c="Recon. P.Esforç" data-preu="77.00" data-split="45-45-10" data-label-ca="P.Esforç" data-label-es="P.Esfuerzo">P.Esfuerzo</span>
+            <span class="chip" data-c="Ciclista" data-preu="40.00" data-split="50-50-0" data-label-ca="Ciclista" data-label-es="Ciclista">Ciclista</span>
+            <span class="chip" data-c="Futbol" data-preu="36.50" data-split="45-45-10" data-label-ca="Futbol" data-label-es="Fútbol">Fútbol</span>
+            <span class="chip" data-c="Bàsquet" data-preu="40.00" data-split="45-45-10" data-label-ca="Bàsquet" data-label-es="Baloncesto">Baloncesto</span>
+            <span class="chip" data-c="Atletisme" data-preu="40.00" data-split="45-45-10" data-label-ca="Atletisme" data-label-es="Atletismo">Atletismo</span>
+            <span class="chip" data-c="Natació" data-preu="40.00" data-split="45-45-10" data-label-ca="Natació" data-label-es="Natación">Natación</span>
+            <span class="chip" data-c="Tennis" data-preu="40.00" data-split="45-45-10" data-label-ca="Tennis" data-label-es="Tenis">Tenis</span>
+            <span class="chip" data-c="Pàdel" data-preu="40.00" data-split="45-45-10" data-label-ca="Pàdel" data-label-es="Pádel">Pádel</span>
+            <span class="chip" data-c="Muntanya" data-preu="40.00" data-split="45-45-10" data-label-ca="Muntanya" data-label-es="Montaña">Montaña</span>
+            <span class="chip" data-c="Triatló" data-preu="40.00" data-split="45-45-10" data-label-ca="Triatló" data-label-es="Triatlón">Triatlón</span>
+            <span class="chip" data-c="P.Submarina" data-preu="40.00" data-split="45-45-10" data-label-ca="P.Submarina" data-label-es="P.Submarina">P.Submarina</span>
+            <span class="chip" data-c="Submarinisme" data-preu="40.00" data-split="45-45-10" data-label-ca="Submarinisme" data-label-es="Submarinismo">Submarinismo</span>
+            <span class="chip" data-c="Handbol" data-preu="40.00" data-split="45-45-10" data-label-ca="Handbol" data-label-es="Balonmano">Balonmano</span>
+            <span class="chip" data-c="Patinatge" data-preu="40.00" data-split="45-45-10" data-label-ca="Patinatge" data-label-es="Patinaje">Patinaje</span>
+            <span class="chip" data-c="Hockey" data-preu="40.00" data-split="45-45-10" data-label-ca="Hockey" data-label-es="Hockey">Hockey</span>
             <span class="chip" data-c="" data-preu="" data-split="45-45-10" data-label-ca="✏️ Escriure a mà" data-label-es="✏️ Escribir a mano">✏️ Escribir a mano</span>
             <button class="chip-config-btn" data-chips-row="priv-cempla" title="Configurar chips" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:50%;width:24px;height:24px;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-left:4px" data-testid="chips-config-priv-cempla">⚙️</button>
           </div>
@@ -1330,6 +1330,7 @@
               <span class="chip" data-role="tasa-refund" style="background:linear-gradient(135deg,#b45309,#d97706);border-color:#fbbf24;color:#ffffff;font-weight:800;box-shadow:0 2px 8px rgba(180,83,9,.5)" title="Devuelve parte de una tasa DGT cobrada anteriormente (ej: tasa quedó en menos por menos años del carnet)"><span data-refund-label>↩ Devolución tasa DGT</span></span>
               <span class="chip" data-role="transfer-caja-banco" style="background:linear-gradient(135deg,#ea580c,#f97316);border-color:#fdba74;color:#ffffff;font-weight:800;box-shadow:0 2px 8px rgba(234,88,12,.5)" title="Ingreso en metálico: pasas dinero de tu CAJA FÍSICA al BANCO. NO cuenta como facturación (es dinero tuyo interno)">🔁 Ingreso en metálico (Caja→Banco)</span>
               <span class="chip" data-role="transfer-banco-caja" style="background:linear-gradient(135deg,#0369a1,#0284c7);border-color:#7dd3fc;color:#ffffff;font-weight:700;box-shadow:0 2px 8px rgba(3,105,161,.5)" title="Retirada en metálico: sacas dinero del BANCO y lo pones en tu CAJA FÍSICA. NO cuenta como facturación">🏦 Retirada del banco (Banco→Caja)</span>
+              <span class="chip" data-role="importe-refund" data-testid="chip-devolucion" style="background:linear-gradient(135deg,#b91c1c,#dc2626);border-color:#fca5a5;color:#ffffff;font-weight:800;box-shadow:0 2px 8px rgba(185,28,28,.5)" title="Devuelve al cliente todo o parte de lo que pagó por un servicio (revisión, certificado, tráfico…). Busca al cliente y el importe de su ficha se corrige.">↩ Devolución</span>
               <button class="chip-config-btn" data-chips-row="dh" title="Configurar chips" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:50%;width:24px;height:24px;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-left:4px" data-testid="chips-config-dh">⚙️</button>
             </div>
           </div>
@@ -1527,6 +1528,7 @@ const DATA_LS_KEYS = [
   'caja.cempla.calendar.urls.v1',     // URLs ICS de calendarios · Empresa 2 (Oct 2026)
   'caja.count_zero',                  // Toggle "Contar 0€"
   'caja.tarifas.rules.v1',            // 💰 Reglas de tarifas personalizadas (patrón + importe → nombre)
+  'caja.cempla.tarifas.rules.v1',     // 💰 Reglas de tarifas · Empresa 2 (separadas)
   // 🆕 Feb 2026 · Claves de datos que faltaban en la whitelist original
   'caja.cambio.history.v1',           // Historial de cambio de reserva (movimientos)
   'caja.notif.template.v1',           // Plantilla SMS · Empresa 1
@@ -1972,6 +1974,9 @@ function applyCompanyUI(){
       ? 'Devuelve parte de un importe cobrado anteriormente por una revisión/certificado.'
       : 'Devuelve parte de una tasa DGT cobrada anteriormente (ej: tasa quedó en menos por menos años del carnet)';
   }
+  // Empresa 2 ya usa el chip anterior como «Devolución» de importe
+  const _impRefChip = document.querySelector('#chips-dh .chip[data-role="importe-refund"]');
+  if(_impRefChip) _impRefChip.style.display = isC ? 'none' : '';
   // Socis (opcionals): mostra tants inputs de % com socis configurats. Si no n'hi ha, s'amaga.
   const parts=(window.CFG&&Array.isArray(CFG.partners))?CFG.partners:[];
   document.querySelectorAll('.partner-input').forEach(el=>{
@@ -5421,16 +5426,19 @@ function openTraspasoInterno(direction){
 //   2) Añade una entrada INFORMATIVA en el día de hoy (`_tasaRefund:true`) que
 //      NO cuenta en totales (para no restar 2 veces) pero sí queda registrada
 //      en la libreta contable como asentamiento de devolución.
-function openTasaRefund(){
+function openTasaRefund(mode){
   // Cierra cualquier modal previo que pudiera estar bloqueando la interfaz
   document.querySelectorAll('.modal-back').forEach(m => m.remove());
   // 🏥 Empresa 2 (cempla) NO usa tasas DGT. En ese caso el modal funciona como
   // "Devolución de importe" sobre las revisiones/certificados. En Empresa 1
   // mantiene el flujo tradicional de devolución de tasa DGT.
   const isC2 = currentCompany === 'cempla';
-  const modalTitle = isC2 ? '↩ Devolución' : '↩ Devolución de tasa DGT';
-  const modalHelp  = isC2
-    ? 'Busca al cliente por <b>nombre</b> o <b>DNI</b>. Se listarán sus revisiones/certificados cobrados. Elige el correcto y anota el importe a devolver. El importe de la ficha original se recalcula y el asentamiento contable queda en el día de hoy.'
+  // Devolución de IMPORTE (Empresa 2 siempre; Empresa 1 con el chip rojo «Devolución»)
+  const isImp = isC2 || mode === 'importe';
+  const netOf = e => Math.max(0, (+e.importe||0) - (+e.descuento||0));
+  const modalTitle = isImp ? '↩ Devolución' : '↩ Devolución de tasa DGT';
+  const modalHelp  = isImp
+    ? 'Busca al cliente por <b>nombre</b> o <b>DNI</b>. Se listarán sus servicios cobrados. Elige el correcto y anota el importe a devolver. El importe de la ficha original se recalcula y el asentamiento contable queda en el día de hoy.'
     : 'Busca al cliente por <b>nombre</b> o <b>DNI</b>. Se listarán sus entradas con tasa cobrada. Elige la correcta y anota el importe a devolver. La tasa de la ficha original se recalcula automáticamente y el asentamiento contable queda en el día de hoy.';
   const back = document.createElement('div'); back.className='modal-back'; back.style.zIndex='100050';
   back.innerHTML = `<div class="modal" style="max-width:640px;max-height:90vh;display:flex;flex-direction:column">
@@ -5470,9 +5478,9 @@ function openTasaRefund(){
       (arr||[]).forEach(e=>{
         if(e.retorno) return;
         if(e.kind === 'DH') return; // ignora asientos DH (traspasos/refunds/gastos)
-        if(isC2){
-          // Empresa 2: cualquier revisión/certificado con importe cobrado
-          if(!(+e.importe > 0)) return;
+        if(isImp){
+          // Devolución de importe: cualquier servicio con importe cobrado
+          if(!(netOf(e) > 0)) return;
         } else {
           // Empresa 1: solo entradas TRAF con tasa DGT cobrada
           if(e.kind !== 'TRAF') return;
@@ -5488,8 +5496,8 @@ function openTasaRefund(){
     results.innerHTML = all.slice(0,40).map(e => {
       const alreadyRefunded = (e._refunds||[]).reduce((s,r)=>s+(+r.amount||0),0);
       const disp = e._date.split('-').reverse().join('/');
-      const refValue = isC2 ? (+e.importe||0) : (+e.tasa||0);
-      const refLabel = isC2 ? 'Importe' : 'Tasa';
+      const refValue = isImp ? netOf(e) : (+e.tasa||0);
+      const refLabel = isImp ? 'Cobrado' : 'Tasa';
       return `<div data-id="${e.id}" data-date="${e._date}" style="background:#141821;border:1px solid #2a3040;border-radius:6px;padding:9px 12px;margin-bottom:6px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="flex:1;min-width:0"><div style="color:#e2e8f0;font-size:13px;font-weight:700">${escapeHtml(e.nombre)}${e.dni?` <span style="color:#7a8394;font-size:11px;font-family:Consolas,monospace">${escapeHtml(e.dni)}</span>`:''}</div><div style="color:#94a3b8;font-size:11px;margin-top:2px">📅 ${disp} · ${e.tipo||'-'} · ${e.grupo||'-'} · <b style="color:#fbbf24">${refLabel} ${fmt(refValue)}</b>${alreadyRefunded>0?` · <span style="color:#f87171">Ya devuelto ${fmt(alreadyRefunded)}</span>`:''}</div></div>
         <button style="padding:6px 12px;background:#d97706;color:#fff;border:none;border-radius:5px;font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap">Seleccionar</button>
@@ -5502,8 +5510,8 @@ function openTasaRefund(){
         if(!e) return;
         selected = {entry:e, date:d};
         const dispDate = d.split('-').reverse().join('/');
-        const curVal = isC2 ? (+e.importe||0) : (+e.tasa||0);
-        const curLbl = isC2 ? 'importe actual' : 'tasa actual';
+        const curVal = isImp ? netOf(e) : (+e.tasa||0);
+        const curLbl = isImp ? 'cobrado actual' : 'tasa actual';
         picked.innerHTML = `✅ <b>${escapeHtml(e.nombre)}</b>${e.dni?` (${escapeHtml(e.dni)})`:''} · ${dispDate} · ${curLbl} <b style="color:#fbbf24">${fmt(curVal)}</b>`;
         action.style.display='block';
         back.querySelector('#trAmt').focus();
@@ -5516,34 +5524,36 @@ function openTasaRefund(){
     if(!selected){ toast('Selecciona una entrada primero'); return; }
     const amt = +back.querySelector('#trAmt').value || 0;
     if(amt <= 0){ toast('Introduce un importe válido'); return; }
-    const currentVal = isC2 ? (+selected.entry.importe || 0) : (+selected.entry.tasa || 0);
-    const valLabel = isC2 ? 'importe actual' : 'tasa actual';
+    const currentVal = isImp ? netOf(selected.entry) : (+selected.entry.tasa || 0);
+    const valLabel = isImp ? 'cobrado actual' : 'tasa actual';
     if(amt > currentVal + 0.001){ toast(`⚠️ La devolución (${fmt(amt)}) supera el ${valLabel} (${fmt(currentVal)})`, 4500); return; }
     const fp = back.querySelector('#trFp').value;
     // 1) Reduce el importe/tasa en la ficha original y guarda el histórico de devoluciones
-    if(isC2){
-      selected.entry.importe = Math.max(0, currentVal - amt);
+    if(isImp){
+      // Guarda el precio original: las reglas de precios siguen reconociendo el servicio
+      if(selected.entry._importeOrig == null) selected.entry._importeOrig = +selected.entry.importe || 0;
+      selected.entry.importe = Math.max(0, Math.round(((+selected.entry.importe||0) - amt)*100)/100);
     } else {
       selected.entry.tasa = Math.max(0, currentVal - amt);
     }
     selected.entry._refunds = selected.entry._refunds || [];
-    selected.entry._refunds.push({date: currentDate, amount: amt, fp, id: uid(), kind: isC2 ? 'importe' : 'tasa'});
+    selected.entry._refunds.push({date: currentDate, amount: amt, fp, id: uid(), kind: isImp ? 'importe' : 'tasa'});
     // 2) Crea una entrada INFORMATIVA en el día actual. En Empresa 2 no
     //    mencionamos "tasa"; el flag _tasaRefund se mantiene por compatibilidad
     //    con la lógica contable existente (misma compensación fp origen/refund).
-    const refundNamePrefix = isC2 ? '↩ Devolución' : '↩ Devolución tasa';
+    const refundNamePrefix = isImp ? '↩ Devolución' : '↩ Devolución tasa';
     const refundEntry = {
       id: uid(), kind: 'DH', tipo: 'DEBE', grupo: '-',
       nombre: `${refundNamePrefix} · ${selected.entry.nombre}${selected.entry.dni?` (${selected.entry.dni})`:''} · del ${selected.date.split('-').reverse().join('/')}`,
       importe: amt, descuento: 0, tasa: 0, fp, fpTasa: '', retorno: false,
-      _tasaRefund: true, refEntryId: selected.entry.id, refEntryDate: selected.date,
-      _origFp: (isC2 ? selected.entry.fp : (selected.entry.fpTasa || selected.entry.fp)) || 'E'
+      _tasaRefund: true, _refundKind: isImp ? 'importe' : 'tasa', refEntryId: selected.entry.id, refEntryDate: selected.date,
+      _origFp: (isImp ? selected.entry.fp : (selected.entry.fpTasa || selected.entry.fp)) || 'E'
     };
     entriesOf(currentDate).push(refundEntry);
     saveState(); render();
     back.remove();
-    const newVal = isC2 ? selected.entry.importe : selected.entry.tasa;
-    const newLbl = isC2 ? 'Importe ficha' : 'Tasa ficha';
+    const newVal = isImp ? netOf(selected.entry) : selected.entry.tasa;
+    const newLbl = isImp ? 'Cobrado ficha' : 'Tasa ficha';
     toast(`↩ Devolución de ${fmt(amt)} registrada · ${newLbl} ${selected.date.split('-').reverse().join('/')} actualizada a ${fmt(newVal)}`, 5000);
   };
 }
@@ -5553,6 +5563,7 @@ document.addEventListener('click',ev=>{const chip=ev.target.closest('#chips-dh .
   if(chip.dataset.role === 'transfer-caja-banco'){ openTraspasoInterno('caja2banco'); return; }
   if(chip.dataset.role === 'transfer-banco-caja'){ openTraspasoInterno('banco2caja'); return; }
   if(chip.dataset.role === 'tasa-refund'){ openTasaRefund(); return; }
+  if(chip.dataset.role === 'importe-refund'){ openTasaRefund('importe'); return; }
   document.querySelectorAll('#chips-dh .chip').forEach(x=>x.style.fontWeight='');chip.style.fontWeight='bold';$('#dh-tipo').value=chip.dataset.t;updateDhTipoColor();
   // Si el chip es un pago a trabajador, prefija con espacio y refresca el datalist para sugerir nombres.
   const isWorkerChip = /honoraris|nomina|nómina|sueldo|salario|faena|jornal|colaborador|autonom/i.test(chip.dataset.c||'');
@@ -5827,7 +5838,10 @@ function isTramiteDGT(entry){
   const s=String(entry||'').toUpperCase();
   return /RENOV|EXPED|CANJE|CANVI|RECUPER|OBTEN/.test(s);
 }
-function computeTotals(list){const t={bruto:0,dto:0,tasas:0,neto:0,byFp:{E:0,T:0,B:0,X:0},tasasByFp:{E:0,T:0,B:0,X:0},debeByFp:{E:0,T:0,B:0,X:0},haber:0,debe:0,cnt:list.length,retornos:0,brutoDGT:0,tasasDGT:0,cntDGT:0,brutoOtros:0,cntOtros:0,tasasBreakdown:{},internalCaja:0,internalBanco:0,refundsCount:0,refundsTotal:0,refundsByFp:{E:0,T:0,B:0,X:0}};list.forEach(e=>{if(e.retorno){t.retornos++;return}
+function computeTotals(list){const t={bruto:0,dto:0,tasas:0,neto:0,byFp:{E:0,T:0,B:0,X:0},tasasByFp:{E:0,T:0,B:0,X:0},debeByFp:{E:0,T:0,B:0,X:0},haber:0,debe:0,cnt:list.length,retornos:0,brutoDGT:0,tasasDGT:0,cntDGT:0,brutoOtros:0,cntOtros:0,tasasBreakdown:{},internalCaja:0,internalBanco:0,refundsCount:0,refundsTotal:0,refundsByFp:{E:0,T:0,B:0,X:0},cardAdj:0,cardAdjTasa:0};list.forEach(e=>{if(e.retorno){t.retornos++;return}
+  // 💳 Devoluciones y datáfono: el datáfono del día original cobró el importe completo,
+  // y la devolución no pasa por el datáfono → se corrige solo la comparación con el datáfono.
+  if(e.kind!=='DH' && Array.isArray(e._refunds)){ e._refunds.forEach(r=>{ const k=r&&r.kind==='importe'?'importe':'tasa'; const ofp=k==='importe'?e.fp:(e.fpTasa||e.fp); if(ofp==='T'){ if(k==='importe') t.cardAdj+=(+r.amount||0); else t.cardAdjTasa+=(+r.amount||0); } }); }
   // 💼 Honoraris BRUTO (IRPF): entrada marcada con `_hnBruto:true`. NUNCA toca caja
   // ni banco ni facturación. Sirve únicamente para el cálculo IRPF Modelo 111 en la
   // sección 📋 IRPF. El pago neto real (dinero que sale) se apunta aparte con el
@@ -5876,6 +5890,9 @@ function computeTotals(list){const t={bruto:0,dto:0,tasas:0,neto:0,byFp:{E:0,T:0
     t.refundsCount += 1;
     t.refundsTotal += amt;
     t.refundsByFp[refFp] = (t.refundsByFp[refFp]||0) + amt;
+    const _rk = e._refundKind || (/devoluci[oó]n tasa/i.test(e.nombre||'') ? 'tasa' : 'importe');
+    if(_rk==='tasa') t.refundsTasaCount=(t.refundsTasaCount||0)+1;
+    if(origFp==='T'){ if(_rk==='importe') t.cardAdj-=amt; else t.cardAdjTasa-=amt; }
     return;
   }
   if(e.kind==='DH'){const fp=e.fp||'E';if(e.tipo==='HABER'){t.haber+=e.importe;t.byFp[fp]=(t.byFp[fp]||0)+e.importe;t.neto+=e.importe}else{t.debe+=e.importe;t.byFp[fp]=(t.byFp[fp]||0)-e.importe;t.debeByFp[fp]=(t.debeByFp[fp]||0)+e.importe;t.neto-=e.importe}return}const subt=e.importe-(e.descuento||0);t.bruto+=e.importe;t.dto+=e.descuento||0;t.tasas+=e.tasa||0;const fp=e.fp||'E';t.byFp[fp]=(t.byFp[fp]||0)+subt;const fpt=e.fpTasa||fp;t.tasasByFp[fpt]=(t.tasasByFp[fpt]||0)+(e.tasa||0);t.neto+=subt+(e.tasa||0);
@@ -5915,8 +5932,8 @@ function renderSummary(list){const t=computeTotals(list);const sa=saldoAnterior(
   const trTarShown_C=df>0?df:tarIn_C;
   const trTarShown_CB=df>0?df:tarIn_CB;
   // Delta datáfono recalculado sobre la parte positiva (no sobre net)
-  const rawDeltaDisp_C=df>0?(df-tarIn_C):0;
-  const rawDeltaDisp_CB=df>0?(df-tarIn_CB):0;
+  const rawDeltaDisp_C=df>0?(df-tarIn_C-t.cardAdj):0;
+  const rawDeltaDisp_CB=df>0?(df-tarIn_CB-t.cardAdj-t.cardAdjTasa):0;
   const deltaDisp_C=rawDeltaDisp_C>0?Math.min(rawDeltaDisp_C,efIn_C):rawDeltaDisp_C;
   const deltaDisp_CB=rawDeltaDisp_CB>0?Math.min(rawDeltaDisp_CB,efIn_CB):rawDeltaDisp_CB;
   // 🔧 Delta capped: NUNCA puede sacar más efectivo del que hay. Si datáfono declara más
@@ -5925,8 +5942,8 @@ function renderSummary(list){const t=computeTotals(list);const sa=saldoAnterior(
   // 🐛 FIX Dic 2026: el datáfono solo registra COBROS con tarjeta → se compara con los
   // ingresos por tarjeta (sin restar gastos pagados con tarjeta). Antes un gasto con tarjeta
   // acababa restando de Caja en vez de Banco.
-  const rawDelta_C = df>0?(df-tarIn_C):0;
-  const rawDelta_CB = df>0?(df-tarIn_CB):0;
+  const rawDelta_C = df>0?(df-tarIn_C-t.cardAdj):0;
+  const rawDelta_CB = df>0?(df-tarIn_CB-t.cardAdj-t.cardAdjTasa):0;
   const delta_C = rawDelta_C > 0 ? Math.min(rawDelta_C, efShown) : rawDelta_C;
   const delta_CB = rawDelta_CB > 0 ? Math.min(rawDelta_CB, efShownCB) : rawDelta_CB;
   // Exceso de tarjeta sin entrada correspondiente (aparecerá como "ingreso extra tarjeta" en la vista)
@@ -5955,7 +5972,7 @@ function renderSummary(list){const t=computeTotals(list);const sa=saldoAnterior(
   const cajaCB=(efShownCB-delta_CB)+saCC.caja+resCambio+(t.internalCaja||0);
   const bbvaCB=(autoT_CB+delta_CB+dfExcess_CB)+((t.byFp.B||0)+(t.tasasByFp.B||0))+((t.byFp.X||0)+(t.tasasByFp.X||0))+saCC.banc+(t.internalBanco||0);
   const datafonoHTML='';
-  $('#sumBox').innerHTML=isC?`${datafonoHTML}<div class="row" data-revisiones-detail="1" style="cursor:pointer" title="${L('Clica per veure el detall de les revisions','Clic para ver el detalle de las revisiones')}"><span style="text-decoration:underline dotted;text-decoration-color:#7a8394">Revisiones <span style="color:#7a8394;font-size:10px">▸ ${L('detall','detalle')}</span></span><b>${t.cnt-t.retornos}${t.retornos?` (${t.retornos} anulada)`:''}</b></div><div class="row"><span>Total revisiones</span><b class="num">${fmt(t.bruto)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row"><span>💵 Efectivo</span><b class="num" data-testid="efectivo-neto-c">${fmt(efIn_C-deltaDisp_C)}</b></div><div class="row"><span>💳 Tarjeta <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><div style="display:flex;gap:4px;align-items:center;justify-content:flex-end"><span data-datafono-info="1" title="Info datáfono manual" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#2a3040;color:#86b6ff;font-size:10px;font-weight:700;cursor:pointer;border:1px solid #86b6ff;user-select:none">?</span><input type="number" step="0.01" id="datafono-inp" value="${df||''}" placeholder="manual" title="Introduce manualmente el total del datáfono (anula el automático)" style="width:70px;background:#0e1117;color:#86b6ff;border:1px solid #2a3040;border-radius:4px;padding:2px 4px;font-size:11px;text-align:right" /><button id="datafono-save" title="Guardar" style="background:#3ddc97;color:#0f1115;border:none;border-radius:4px;padding:2px 6px;cursor:pointer;font-size:10px">✓</button><b class="num" ${df?'style="color:#86b6ff"':''}>${fmt(trTarShown_C)}</b></div></div><div class="row"><span>📱 Bizum <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><b class="num">${fmt(bizIn_C)}</b></div><div class="row"><span>🏦 Transferencia <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><b class="num">${fmt(trIn_C)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row wide" style="background:rgba(126,227,170,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #3ddc97;display:none"><span style="color:#7ee3aa;font-weight:700">↗ TOTAL HABER</span><b class="num big" style="color:#7ee3aa">+${fmt(haberTotalC)}</b></div><div class="row wide" style="background:rgba(255,150,160,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #ff5d6c;display:none"><span style="color:#ff96a0;font-weight:700">↘ TOTAL DEBE</span><b class="num big" style="color:#ff96a0">-${fmt(debeTotalC)}</b></div><div style="grid-column:span 2;margin:10px -16px 10px -16px;padding:16px 18px;background:linear-gradient(90deg,rgba(126,227,170,.18) 0%,rgba(126,227,170,.05) 100%);border-left:4px solid #3ddc97;border-radius:8px;display:flex;justify-content:space-between;align-items:center" data-testid="total-dia-cempla"><span style="color:#7ee3aa;font-weight:800;font-size:15px;letter-spacing:.5px">💰 TOTAL DÍA</span><span class="num" style="color:#7ee3aa;font-weight:800;font-size:22px">${fmt(t.neto)}</span></div><hr class="sep" style="grid-column:span 2"/><div class="row"><span>🟢 Caja física <span style="color:#7a8394;font-size:10px">(sin cajón de cambio)</span> <span class="tt" data-tt="Efectivo real en la caja al cierre de este día (acumulado histórico), sin incluir el cajón de reserva de cambio.">?</span></span><b class="num" data-testid="saldo-ant-solo-caja-c">${fmt(cajaC-resCambio)}</b></div><div class="row"><span>💰 Reserva de cambio <span style="color:#7a8394;font-size:10px">(cajón)</span> <span class="tt" data-tt="Dinero físico guardado en el cajón de cambio a cierre de este día: billetes y monedas destinados a dar cambio a los clientes.">?</span></span><b class="num" data-testid="reserva-cambio-display-c">${fmt(resCambio)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row wide" style="background:rgba(61,220,151,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #3ddc97"><span style="color:#7ee3aa;font-weight:600">🟢 ${L('CAIXA FÍSICA TOTAL','CAJA FÍSICA TOTAL')} <span style="color:#7a8394;font-size:10px;font-weight:400">(caja + cambio)</span></span><b class="num big" style="color:#7ee3aa">${fmt(cajaC)}</b></div><div class="row wide" style="background:rgba(134,182,255,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #5aa9ff"><span style="color:#86b6ff;font-weight:600">🔵 CUENTA BANCO</span><b class="num big" style="color:#86b6ff">${fmt(bbvaC)}</b></div><div class="row total"><span>TOTAL <span style="color:#7a8394;font-size:10px;font-weight:400">(caja física con reserva + banco)</span></span><span class="num" data-testid="total-caja-banco-c">${fmt(cajaC+bbvaC)}</span></div>`:`${datafonoHTML}<div class="row"><span>Entradas Tráfico</span><b>${t.cntDGT} ${t.retornos?`(${t.retornos} retorno)`:''}</b></div><div class="row"><span>Total Certificados Tráfico</span><b class="num">${fmt(t.brutoDGT)}</b></div><div class="row"><span>Descuentos</span><b class="num">${t.dto>=0.005?'-':''}${fmt(t.dto)}</b></div><div class="row"><span>Tasas DGT ${(()=>{const bk=t.tasasBreakdown||{};const keys=Object.keys(bk).sort((a,b)=>+b-+a);if(keys.length===0)return '';const parts=keys.map(k=>{const cnt=bk[k];const price=+k;const sub=cnt*price;return `<span style="white-space:nowrap">${cnt}×${price.toFixed(2).replace('.',',')} = <b style="color:#7ee3aa">${sub.toFixed(2).replace('.',',')}</b></span>`});return `<div style="color:#94a3b8;font-size:10px;font-weight:400;margin-top:4px;line-height:1.6;font-family:'Consolas',monospace">${parts.join(' · ')}</div>`;})()}</span><b class="num">${fmt(t.tasasDGT)}</b></div><div style="grid-column:span 2;margin:10px -16px 4px -16px;padding:12px 16px;background:linear-gradient(90deg,rgba(var(--tint),.14) 0%,rgba(var(--tint),.04) 100%);border-left:3px solid rgb(var(--tint));border-radius:6px;display:flex;justify-content:space-between;align-items:center"><span style="color:rgb(var(--tint));font-weight:700;font-size:13px">💰 TOTAL TRÁFICO</span><span class="num" style="color:var(--accent-2);font-weight:700;font-size:17px">${fmt(t.brutoDGT+t.tasasDGT)}</span></div>${t.cntOtros>0||t.haber>0||t.refundsCount>0?`<div class="row" data-otros-detail="1" style="cursor:pointer" title="${L('Clica per veure el detall dels serveis','Clic para ver el detalle de los servicios')}"><span style="text-decoration:underline dotted;text-decoration-color:#7a8394">Otros servicios (${t.cntOtros}) <span style="color:#7a8394;font-size:10px">▸ detall</span></span><b class="num">${fmt(t.brutoOtros)}</b></div>${t.haber>0?`<div class="row"><span>Ingresos manuales</span><b class="num">${fmt(t.haber)}</b></div>`:''}${t.refundsCount>0?`<div class="row" style="background:rgba(217,119,6,.1);padding:6px 10px;border-radius:6px;border-left:3px solid #d97706"><span style="color:#fbbf24;font-weight:700">↩ Devoluciones tasas (${t.refundsCount})</span><b class="num" style="color:#fbbf24">-${fmt(t.refundsTotal)}</b></div>`:''}`:''}<div style="grid-column:span 2;margin:2px -16px 8px -16px;padding:12px 16px;background:linear-gradient(90deg,rgba(126,227,170,.14) 0%,rgba(126,227,170,.04) 100%);border-left:4px solid #3ddc97;border-radius:6px;display:flex;justify-content:space-between;align-items:center"><span style="color:#7ee3aa;font-weight:700;font-size:13px">🧾 TOTAL COBRADO DÍA</span><span class="num" style="color:#7ee3aa;font-weight:700;font-size:17px">${fmt(t.bruto+t.tasas+t.haber)}</span></div><div class="row"><span>💵 Efectivo</span><b class="num" data-testid="efectivo-neto-cb">${fmt(efIn_CB-deltaDisp_CB)}</b></div><div class="row"><span>💳 Tarjeta <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><div style="display:flex;gap:4px;align-items:center;justify-content:flex-end"><span data-datafono-info="1" title="Info datáfono manual" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#2a3040;color:#7ee3aa;font-size:10px;font-weight:700;cursor:pointer;border:1px solid #7ee3aa;user-select:none">?</span><input type="number" step="0.01" id="datafono-inp" value="${df||''}" placeholder="manual" title="Introduce manualmente el total del datáfono (anula el automático)" style="width:70px;background:#0e1117;color:#7ee3aa;border:1px solid #2a3040;border-radius:4px;padding:2px 4px;font-size:11px;text-align:right" /><button id="datafono-save" title="Guardar" style="background:#3ddc97;color:#0f1115;border:none;border-radius:4px;padding:2px 6px;cursor:pointer;font-size:10px">✓</button><b class="num" ${df?'style="color:#7ee3aa"':''}>${fmt(trTarShown_CB)}</b></div></div><div class="row"><span>📱 Bizum <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><b class="num">${fmt(bizIn_CB)}</b></div><div class="row"><span>🏦 Transferencia <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><b class="num">${fmt(trIn_CB)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row wide" style="background:rgba(126,227,170,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #3ddc97;display:none"><span style="color:#7ee3aa;font-weight:700">↗ TOTAL HABER</span><b class="num big" style="color:#7ee3aa">+${fmt(haberTotalCB)}</b></div><div class="row wide" style="background:rgba(255,150,160,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #ff5d6c;display:none"><span style="color:#ff96a0;font-weight:700">↘ TOTAL DEBE</span><b class="num big" style="color:#ff96a0">-${fmt(debeTotalCB)}</b></div><div class="row"><span>🟢 Caja física <span style="color:#7a8394;font-size:10px">(sin cajón de cambio)</span> <span class="tt" data-tt="Efectivo real en la caja al cierre de este día (acumulado histórico), sin incluir el cajón de reserva de cambio.">?</span></span><b class="num" data-testid="saldo-ant-solo-caja">${fmt(cajaCB-resCambio)}</b></div><div class="row"><span>💰 Reserva de cambio <span style="color:#7a8394;font-size:10px">(cajón)</span> <span class="tt" data-tt="Dinero físico guardado en el cajón de cambio a cierre de este día: billetes y monedas destinados a dar cambio a los clientes.">?</span></span><b class="num" data-testid="reserva-cambio-display">${fmt(resCambio)}</b></div><div style="grid-column:span 2;margin:4px -8px;padding:0;display:none" data-testid="saldo-ant-caja-cambio-wrapper"><b data-testid="saldo-ant-caja-cambio" style="display:none">${fmt(cajaCB)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row wide" style="background:rgba(61,220,151,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #3ddc97"><span style="color:#7ee3aa;font-weight:600">🟢 ${L('CAIXA FÍSICA TOTAL','CAJA FÍSICA TOTAL')} <span style="color:#7a8394;font-size:10px;font-weight:400">(caja + cambio)</span></span><b class="num big" style="color:#7ee3aa">${fmt(cajaCB)}</b></div><div class="row wide" style="background:rgba(134,182,255,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #5aa9ff"><span style="color:#86b6ff;font-weight:600">🔵 CUENTA BANCO</span><b class="num big" style="color:#86b6ff">${fmt(bbvaCB)}</b></div><div class="row total"><span>TOTAL <span style="color:#7a8394;font-size:10px;font-weight:400">(caja física con reserva + banco)</span></span><span class="num" data-testid="total-caja-banco">${fmt(cajaCB+bbvaCB)}</span></div>`;
+  $('#sumBox').innerHTML=isC?`${datafonoHTML}<div class="row" data-revisiones-detail="1" style="cursor:pointer" title="${L('Clica per veure el detall de les revisions','Clic para ver el detalle de las revisiones')}"><span style="text-decoration:underline dotted;text-decoration-color:#7a8394">Revisiones <span style="color:#7a8394;font-size:10px">▸ ${L('detall','detalle')}</span></span><b>${t.cnt-t.retornos}${t.retornos?` (${t.retornos} anulada)`:''}</b></div><div class="row"><span>Total revisiones</span><b class="num">${fmt(t.bruto)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row"><span>💵 Efectivo</span><b class="num" data-testid="efectivo-neto-c">${fmt(efIn_C-deltaDisp_C)}</b></div><div class="row"><span>💳 Tarjeta <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><div style="display:flex;gap:4px;align-items:center;justify-content:flex-end"><span data-datafono-info="1" title="Info datáfono manual" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#2a3040;color:#86b6ff;font-size:10px;font-weight:700;cursor:pointer;border:1px solid #86b6ff;user-select:none">?</span><input type="number" step="0.01" id="datafono-inp" value="${df||''}" placeholder="manual" title="Introduce manualmente el total del datáfono (anula el automático)" style="width:70px;background:#0e1117;color:#86b6ff;border:1px solid #2a3040;border-radius:4px;padding:2px 4px;font-size:11px;text-align:right" /><button id="datafono-save" title="Guardar" style="background:#3ddc97;color:#0f1115;border:none;border-radius:4px;padding:2px 6px;cursor:pointer;font-size:10px">✓</button><b class="num" ${df?'style="color:#86b6ff"':''}>${fmt(trTarShown_C)}</b></div></div><div class="row"><span>📱 Bizum <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><b class="num">${fmt(bizIn_C)}</b></div><div class="row"><span>🏦 Transferencia <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><b class="num">${fmt(trIn_C)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row wide" style="background:rgba(126,227,170,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #3ddc97;display:none"><span style="color:#7ee3aa;font-weight:700">↗ TOTAL HABER</span><b class="num big" style="color:#7ee3aa">+${fmt(haberTotalC)}</b></div><div class="row wide" style="background:rgba(255,150,160,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #ff5d6c;display:none"><span style="color:#ff96a0;font-weight:700">↘ TOTAL DEBE</span><b class="num big" style="color:#ff96a0">-${fmt(debeTotalC)}</b></div><div style="grid-column:span 2;margin:10px -16px 10px -16px;padding:16px 18px;background:linear-gradient(90deg,rgba(126,227,170,.18) 0%,rgba(126,227,170,.05) 100%);border-left:4px solid #3ddc97;border-radius:8px;display:flex;justify-content:space-between;align-items:center" data-testid="total-dia-cempla"><span style="color:#7ee3aa;font-weight:800;font-size:15px;letter-spacing:.5px">💰 TOTAL DÍA</span><span class="num" style="color:#7ee3aa;font-weight:800;font-size:22px">${fmt(t.neto)}</span></div><hr class="sep" style="grid-column:span 2"/><div class="row"><span>🟢 Caja física <span style="color:#7a8394;font-size:10px">(sin cajón de cambio)</span> <span class="tt" data-tt="Efectivo real en la caja al cierre de este día (acumulado histórico), sin incluir el cajón de reserva de cambio.">?</span></span><b class="num" data-testid="saldo-ant-solo-caja-c">${fmt(cajaC-resCambio)}</b></div><div class="row"><span>💰 Reserva de cambio <span style="color:#7a8394;font-size:10px">(cajón)</span> <span class="tt" data-tt="Dinero físico guardado en el cajón de cambio a cierre de este día: billetes y monedas destinados a dar cambio a los clientes.">?</span></span><b class="num" data-testid="reserva-cambio-display-c">${fmt(resCambio)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row wide" style="background:rgba(61,220,151,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #3ddc97"><span style="color:#7ee3aa;font-weight:600">🟢 ${L('CAIXA FÍSICA TOTAL','CAJA FÍSICA TOTAL')} <span style="color:#7a8394;font-size:10px;font-weight:400">(caja + cambio)</span></span><b class="num big" style="color:#7ee3aa">${fmt(cajaC)}</b></div><div class="row wide" style="background:rgba(134,182,255,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #5aa9ff"><span style="color:#86b6ff;font-weight:600">🔵 CUENTA BANCO</span><b class="num big" style="color:#86b6ff">${fmt(bbvaC)}</b></div><div class="row total"><span>TOTAL <span style="color:#7a8394;font-size:10px;font-weight:400">(caja física con reserva + banco)</span></span><span class="num" data-testid="total-caja-banco-c">${fmt(cajaC+bbvaC)}</span></div>`:`${datafonoHTML}<div class="row"><span>Entradas Tráfico</span><b>${t.cntDGT} ${t.retornos?`(${t.retornos} retorno)`:''}</b></div><div class="row"><span>Total Certificados Tráfico</span><b class="num">${fmt(t.brutoDGT)}</b></div><div class="row"><span>Descuentos</span><b class="num">${t.dto>=0.005?'-':''}${fmt(t.dto)}</b></div><div class="row"><span>Tasas DGT ${(()=>{const bk=t.tasasBreakdown||{};const keys=Object.keys(bk).sort((a,b)=>+b-+a);if(keys.length===0)return '';const parts=keys.map(k=>{const cnt=bk[k];const price=+k;const sub=cnt*price;return `<span style="white-space:nowrap">${cnt}×${price.toFixed(2).replace('.',',')} = <b style="color:#7ee3aa">${sub.toFixed(2).replace('.',',')}</b></span>`});return `<div style="color:#94a3b8;font-size:10px;font-weight:400;margin-top:4px;line-height:1.6;font-family:'Consolas',monospace">${parts.join(' · ')}</div>`;})()}</span><b class="num">${fmt(t.tasasDGT)}</b></div><div style="grid-column:span 2;margin:10px -16px 4px -16px;padding:12px 16px;background:linear-gradient(90deg,rgba(var(--tint),.14) 0%,rgba(var(--tint),.04) 100%);border-left:3px solid rgb(var(--tint));border-radius:6px;display:flex;justify-content:space-between;align-items:center"><span style="color:rgb(var(--tint));font-weight:700;font-size:13px">💰 TOTAL TRÁFICO</span><span class="num" style="color:var(--accent-2);font-weight:700;font-size:17px">${fmt(t.brutoDGT+t.tasasDGT)}</span></div>${t.cntOtros>0||t.haber>0||t.refundsCount>0?`<div class="row" data-otros-detail="1" style="cursor:pointer" title="${L('Clica per veure el detall dels serveis','Clic para ver el detalle de los servicios')}"><span style="text-decoration:underline dotted;text-decoration-color:#7a8394">Otros servicios (${t.cntOtros}) <span style="color:#7a8394;font-size:10px">▸ detall</span></span><b class="num">${fmt(t.brutoOtros)}</b></div>${t.haber>0?`<div class="row"><span>Ingresos manuales</span><b class="num">${fmt(t.haber)}</b></div>`:''}${t.refundsCount>0?`<div class="row" style="background:rgba(217,119,6,.1);padding:6px 10px;border-radius:6px;border-left:3px solid #d97706"><span style="color:#fbbf24;font-weight:700">↩ ${t.refundsTasaCount===t.refundsCount?'Devoluciones tasas':'Devoluciones'} (${t.refundsCount})</span><b class="num" style="color:#fbbf24">-${fmt(t.refundsTotal)}</b></div>`:''}`:''}<div style="grid-column:span 2;margin:2px -16px 8px -16px;padding:12px 16px;background:linear-gradient(90deg,rgba(126,227,170,.14) 0%,rgba(126,227,170,.04) 100%);border-left:4px solid #3ddc97;border-radius:6px;display:flex;justify-content:space-between;align-items:center"><span style="color:#7ee3aa;font-weight:700;font-size:13px">🧾 TOTAL COBRADO DÍA</span><span class="num" style="color:#7ee3aa;font-weight:700;font-size:17px">${fmt(t.bruto+t.tasas+t.haber)}</span></div><div class="row"><span>💵 Efectivo</span><b class="num" data-testid="efectivo-neto-cb">${fmt(efIn_CB-deltaDisp_CB)}</b></div><div class="row"><span>💳 Tarjeta <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><div style="display:flex;gap:4px;align-items:center;justify-content:flex-end"><span data-datafono-info="1" title="Info datáfono manual" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#2a3040;color:#7ee3aa;font-size:10px;font-weight:700;cursor:pointer;border:1px solid #7ee3aa;user-select:none">?</span><input type="number" step="0.01" id="datafono-inp" value="${df||''}" placeholder="manual" title="Introduce manualmente el total del datáfono (anula el automático)" style="width:70px;background:#0e1117;color:#7ee3aa;border:1px solid #2a3040;border-radius:4px;padding:2px 4px;font-size:11px;text-align:right" /><button id="datafono-save" title="Guardar" style="background:#3ddc97;color:#0f1115;border:none;border-radius:4px;padding:2px 6px;cursor:pointer;font-size:10px">✓</button><b class="num" ${df?'style="color:#7ee3aa"':''}>${fmt(trTarShown_CB)}</b></div></div><div class="row"><span>📱 Bizum <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><b class="num">${fmt(bizIn_CB)}</b></div><div class="row"><span>🏦 Transferencia <span style="color:#86b6ff;font-size:10px">→ ${L('Banc','Banco')}</span></span><b class="num">${fmt(trIn_CB)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row wide" style="background:rgba(126,227,170,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #3ddc97;display:none"><span style="color:#7ee3aa;font-weight:700">↗ TOTAL HABER</span><b class="num big" style="color:#7ee3aa">+${fmt(haberTotalCB)}</b></div><div class="row wide" style="background:rgba(255,150,160,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #ff5d6c;display:none"><span style="color:#ff96a0;font-weight:700">↘ TOTAL DEBE</span><b class="num big" style="color:#ff96a0">-${fmt(debeTotalCB)}</b></div><div class="row"><span>🟢 Caja física <span style="color:#7a8394;font-size:10px">(sin cajón de cambio)</span> <span class="tt" data-tt="Efectivo real en la caja al cierre de este día (acumulado histórico), sin incluir el cajón de reserva de cambio.">?</span></span><b class="num" data-testid="saldo-ant-solo-caja">${fmt(cajaCB-resCambio)}</b></div><div class="row"><span>💰 Reserva de cambio <span style="color:#7a8394;font-size:10px">(cajón)</span> <span class="tt" data-tt="Dinero físico guardado en el cajón de cambio a cierre de este día: billetes y monedas destinados a dar cambio a los clientes.">?</span></span><b class="num" data-testid="reserva-cambio-display">${fmt(resCambio)}</b></div><div style="grid-column:span 2;margin:4px -8px;padding:0;display:none" data-testid="saldo-ant-caja-cambio-wrapper"><b data-testid="saldo-ant-caja-cambio" style="display:none">${fmt(cajaCB)}</b></div><hr class="sep" style="grid-column:span 2"/><div class="row wide" style="background:rgba(61,220,151,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #3ddc97"><span style="color:#7ee3aa;font-weight:600">🟢 ${L('CAIXA FÍSICA TOTAL','CAJA FÍSICA TOTAL')} <span style="color:#7a8394;font-size:10px;font-weight:400">(caja + cambio)</span></span><b class="num big" style="color:#7ee3aa">${fmt(cajaCB)}</b></div><div class="row wide" style="background:rgba(134,182,255,.08);padding:8px 12px;border-radius:6px;border-left:3px solid #5aa9ff"><span style="color:#86b6ff;font-weight:600">🔵 CUENTA BANCO</span><b class="num big" style="color:#86b6ff">${fmt(bbvaCB)}</b></div><div class="row total"><span>TOTAL <span style="color:#7a8394;font-size:10px;font-weight:400">(caja física con reserva + banco)</span></span><span class="num" data-testid="total-caja-banco">${fmt(cajaCB+bbvaCB)}</span></div>`;
   const sv=$('#datafono-save'),inp=$('#datafono-inp'),cl=$('#datafono-clear');if(sv)sv.onclick=()=>{setDatafono(currentDate,num(inp.value));toast(isC?'✓ Datàfon desat':'✓ Datáfono guardado');render()};if(inp)inp.onkeydown=e=>{if(e.key==='Enter'&&sv)sv.click()};if(cl)cl.onclick=()=>{setDatafono(currentDate,0);toast('🗑️ Datáfono borrado');render()}
   // Popup informatiu del datàfon manual
   const infoBtn=document.querySelector('[data-datafono-info]');
@@ -6389,7 +6406,7 @@ function saldoAnteriorPorCuenta(date){
     // Reclassificació datàfon: delta = df - autoT. Es resta d'Efectiu i suma a Banc (si delta>0).
     const cajaAutoDay=isC?(t.byFp.E||0):((t.byFp.E||0)+(t.tasasByFp.E||0));
     const bancTAuto=isC?(t.byFp.T||0):((t.byFp.T||0)+(t.tasasByFp.T||0));
-    const delta=df>0?(df-(bancTAuto+(t.debeByFp.T||0))):0;  // datáfono vs cobros con tarjeta (sin gastos)
+    const delta=df>0?(df-(bancTAuto+(t.debeByFp.T||0)+t.cardAdj+(isC?0:t.cardAdjTasa))):0;  // datáfono vs cobros con tarjeta (sin gastos)
     const cajaDay=cajaAutoDay-delta;
     const bancT=bancTAuto+delta;
     const bancB=isC?(t.byFp.B||0):((t.byFp.B||0)+(t.tasasByFp.B||0));
@@ -6409,7 +6426,7 @@ function cajaFisicaAcumulada(date){
   const autoT=isC?(t.byFp.T||0):((t.byFp.T||0)+(t.tasasByFp.T||0));
   let dfMap={};try{dfMap=JSON.parse(localStorage.getItem(dfKey())||'{}')}catch(e){}
   const df=parseFloat(dfMap[date]||0);
-  const delta=df>0?(df-(autoT+(t.debeByFp.T||0))):0;  // datáfono vs cobros con tarjeta (sin gastos)
+  const delta=df>0?(df-(autoT+(t.debeByFp.T||0)+t.cardAdj+(isC?0:t.cardAdjTasa))):0;  // datáfono vs cobros con tarjeta (sin gastos)
   return (efDay-delta)+saCC.caja;
 }
 function renderSaldoAnterior(){
@@ -7760,9 +7777,11 @@ const _btnStatE2 = document.getElementById('btnStatEmpresa2'); if(_btnStatE2) _b
 //       importeExacto: 66.50,  // o bien:
 //       importeMin: 60, importeMax: 70,
 //       resultado: 'Canje' }
-window._getTariffRules = function(){
+// 🏢 Cada empresa tiene sus propias reglas: Empresa 1 (Tráfico) y Empresa 2 nunca se mezclan
+window._tariffKey = function(company){ return company === 'cempla' ? 'caja.cempla.tarifas.rules.v1' : 'caja.tarifas.rules.v1'; };
+window._getTariffRules = function(company){
   try{
-    const raw = localStorage.getItem('caja.tarifas.rules.v1');
+    const raw = localStorage.getItem(window._tariffKey(company));
     if(raw){
       const arr = JSON.parse(raw);
       if(Array.isArray(arr)) return arr;
@@ -7775,7 +7794,7 @@ window._getTariffRules = function(){
   // Sin reglas configuradas → cada centro crea las suyas (nada fijo en el código).
   return [];
 };
-window._saveTariffRules = function(rules){
+window._saveTariffRules = function(rules, company){
   try{
     if(!Array.isArray(rules)) return false;
     const clean = rules.filter(r => r && (r.resultado||'').trim()).map(r => ({
@@ -7789,15 +7808,15 @@ window._saveTariffRules = function(rules){
       notes: String(r.notes||'').trim(),
       ownColumn: !!r.ownColumn,
     }));
-    localStorage.setItem('caja.tarifas.rules.v1', JSON.stringify(clean));
+    localStorage.setItem(window._tariffKey(company), JSON.stringify(clean));
     return true;
   }catch(_){ return false }
 };
 // Aplica las reglas a un apunte · retorna el nombre del `resultado` de la
 // regla que mejor encaja (más criterios definidos = más específica gana).
-window._matchTariffRule = function(entry){
+window._matchTariffRule = function(entry, company){
   if(!entry) return null;
-  const rules = window._getTariffRules() || [];
+  const rules = window._getTariffRules(company) || [];
   if(!rules.length) return null;
   const norm = s => String(s||'').toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g,'')  // quita tildes
@@ -7819,7 +7838,7 @@ window._matchTariffRule = function(entry){
   const tipoN = norm(entry.tipo);
   const grupoN = norm(entry.grupo);
   const grupoC = window._canonGrupo ? norm(window._canonGrupo(entry.grupo)) : grupoN;
-  const imp = +entry.importe || 0;
+  const imp = +(entry._importeOrig != null ? entry._importeOrig : entry.importe) || 0;
   let best = null; let bestScore = -1;
   for(const r of rules){
     if(!r.resultado) continue;
@@ -7979,7 +7998,7 @@ function openStatsEmpresa2(){
         if(e.kind==='DH' && (e._internal||e._tasaRefund||e._hnBruto)) return;
         const importe = (+e.importe||0) - (+e.descuento||0);
         const tasa = +e.tasa || 0;
-        const key = window._normalizeTipoEmpresa2 ? window._normalizeTipoEmpresa2(e.tipo) : ((e.tipo || 'Sin tipo').trim() || 'Sin tipo');
+        const key = (e.kind !== 'DH' && window._matchTariffRule(e, 'cempla')) || (window._normalizeTipoEmpresa2 ? window._normalizeTipoEmpresa2(e.tipo) : ((e.tipo || 'Sin tipo').trim() || 'Sin tipo'));
         if(!byType[key]) byType[key] = {count:0, importe:0, tasas:0, byMonth: Array.from({length:12},()=>({c:0,i:0}))};
         byType[key].count++;
         byType[key].importe += importe;
@@ -8040,7 +8059,7 @@ function openStatsEmpresa2(){
         if(e.kind==='DH' && (e._internal||e._tasaRefund||e._hnBruto)) return;
         const importe = (+e.importe||0) - (+e.descuento||0);
         const tasa = +e.tasa || 0;
-        const key = window._normalizeTipoEmpresa2 ? window._normalizeTipoEmpresa2(e.tipo) : ((e.tipo || 'Sin tipo').trim() || 'Sin tipo');
+        const key = (e.kind !== 'DH' && window._matchTariffRule(e, 'cempla')) || (window._normalizeTipoEmpresa2 ? window._normalizeTipoEmpresa2(e.tipo) : ((e.tipo || 'Sin tipo').trim() || 'Sin tipo'));
         if(!byType[key]) byType[key] = {count:0, importe:0, byMonth: Array.from({length:12},()=>({c:0,i:0}))};
         byType[key].count++;
         byType[key].importe += (importe + tasa);
@@ -8236,6 +8255,7 @@ function generateLedgerEntries(dateFrom,dateTo,company){
       // Càlcul de autoT del dia (per la reclassificació datàfon)
       let autoT=0;
       arr.forEach(e=>{if(e.retorno||e.kind==='DH')return;if(e.fp==='T')autoT+=(e.importe-(e.descuento||0));if((e.fpTasa||e.fp)==='T')autoT+=(e.tasa||0)});
+      { const _ta=computeTotals(arr); autoT+=_ta.cardAdj+_ta.cardAdjTasa; }
       arr.forEach(e=>{
         if(e.retorno)return;
         // 💼 BRUTO IRPF: NUNCA aparece en el libro contable (informativo solo para IRPF)
@@ -8267,7 +8287,7 @@ function generateLedgerEntries(dateFrom,dateTo,company){
           // ↩ Devolución de tasa: asentamiento en el DÍA de la devolución
           if(e._tasaRefund){
             const haberA = e.fp==='X'?'572 Banco':(e.fp==='B'?'572 Banco (Bizum)':(e.fp==='T'?'572 Banco (Tarj)':'570 Caja'));
-            expenseRows.push({date,concepto:`↩ Devolución tasa DGT: ${e.nombre||'—'}`,debeAcct:'708 Devoluciones ventas',debeAmt:e.importe,haberAcct:haberA,haberAmt:e.importe});
+            expenseRows.push({date,concepto:`${e._refundKind==='importe'?'↩ Devolución':'↩ Devolución tasa DGT'}: ${e.nombre||'—'}`,debeAcct:'708 Devoluciones ventas',debeAmt:e.importe,haberAcct:haberA,haberAmt:e.importe});
             return;
           }
           // Els DEBE/HABER manuals apareixen com a LÍNIES SEPARADES (no s'agrupen amb els ingressos del programa DGT)
@@ -8359,6 +8379,7 @@ function generateLedgerEntries(dateFrom,dateTo,company){
       // autoT per la reclassificació datàfon (ESPORT també)
       var autoTe=0;
       arr.forEach(e=>{if(e.retorno||e.kind==='DH')return;if(e.fp==='T')autoTe+=(e.importe-(e.descuento||0));if((e.fpTasa||e.fp)==='T')autoTe+=(e.tasa||0)});
+      { const _ta=computeTotals(arr); autoTe+=_ta.cardAdj+_ta.cardAdjTasa; }
       // Datàfon manual ESPORT: emet una única línia de reclassificació (compensada) al final del dia.
       // (Al detall d'Esport es manté cada revisió amb el seu compte, no es redistribueix a dins.)
       if(useDf){
@@ -8671,7 +8692,7 @@ function _cuadreCajaCompute(comp, fromIso, cutoffIso){
     // coincide con las entradas T, la diferencia se refleja en SUMA CAJA+BANCO real
     // y el Cuadre lo detecta como descuadre — que es exactamente su propósito.
     const cajaDay = cajaAuto;
-    const bancTDay = df > 0 ? (df - (t.debeByFp.T||0)) : bancTAuto;  // datáfono = cobros; los gastos con tarjeta restan de banco
+    const bancTDay = df > 0 ? (df - (t.debeByFp.T||0) - t.cardAdj - (isC?0:t.cardAdjTasa)) : bancTAuto;  // datáfono = cobros; los gastos con tarjeta restan de banco
     const bancBDay = isC ? (t.byFp.B||0) : ((t.byFp.B||0)+(t.tasasByFp.B||0));
     const bancXDay = isC ? (t.byFp.X||0) : ((t.byFp.X||0)+(t.tasasByFp.X||0));
     const cajaTotal = cajaDay + (t.internalCaja||0);
@@ -10249,9 +10270,10 @@ function _buildAnnualReport(year, monthFilterIdx){
       //   Efectiu = efectiu auto − delta (reclassificació entre caixa/banc)
       const dfManual = parseFloat(dfMap[d] || 0);
       const autoT = (t.byFp.T||0) + (t.tasasByFp.T||0) + (t.debeByFp.T||0);
+      const _cardAdjDay = (t.cardAdj||0) + (t.cardAdjTasa||0);
       const efAuto = (t.byFp.E||0) + (t.tasasByFp.E||0) + (t.debeByFp.E||0);
       const trDay = dfManual > 0 ? dfManual : autoT;
-      const deltaT = dfManual > 0 ? (dfManual - autoT) : 0;
+      const deltaT = dfManual > 0 ? (dfManual - autoT - _cardAdjDay) : 0;
       const efDay = efAuto - deltaT;
       // 🐛 FIX Feb 2026: tarjetas por FP muestran INGRESOS (no restan gastos DEBE).
       // Los gastos DEBE se listan en la sección "Gastos" del informe con su propia cifra.
@@ -10385,7 +10407,7 @@ function _buildAnnualReport(year, monthFilterIdx){
         // 📚 MODEL DEL NEGOCI: les tases DGT es compren PER ANTICIPAT en bloc (4k€ cada cop)
         // com a stock. Quan es venen al client, SÓN INGRÉS del negoci (no són suplidos).
         // Les compres en bloc s'anoten com a DEBE amb concepte "Compra tasas DGT" (COGS).
-        const rawTipo = (e.kind === 'TRAF' && window._effectiveTipo) ? window._effectiveTipo(e) : (e.tipo || 'Otro');
+        const rawTipo = (e.kind === 'TRAF' && window._effectiveTipo) ? window._effectiveTipo(e) : ((currentCompany === 'cempla' && window._matchTariffRule(e, 'cempla')) || e.tipo || 'Otro');
         const rawGrupo = (e.grupo || '').trim();
         const _catRaw = _normalizeReportCat(rawTipo);
         // 📊 Tráfico: sinónimos DGT agrupados en Obtención / Renovación / Recuperación
@@ -10502,7 +10524,7 @@ function _buildAnnualReport(year, monthFilterIdx){
       //   como T en la entrada). Fix del bug donde TARJETA salía 25€ en lugar de miles.
       if(dfManual > 0){
         const _cbTday = grandTotals.cobrosByFp.T - _cbT_before;
-        const _deltaCobros = dfManual - _cbTday;
+        const _deltaCobros = dfManual - _cbTday - _cardAdjDay;
         grandTotals.cobrosByFp.T += _deltaCobros;
         grandTotals.cobrosByFp.E -= _deltaCobros;
       }
@@ -12024,7 +12046,7 @@ function _openCambioDiagnostico(parentBack){
     const df = parseFloat(dfMap[d]||0);
     const cajaAutoDay = isC?(t.byFp.E||0):((t.byFp.E||0)+(t.tasasByFp.E||0));
     const bancTAuto = isC?(t.byFp.T||0):((t.byFp.T||0)+(t.tasasByFp.T||0));
-    const delta = df>0?(df-(bancTAuto+(t.debeByFp.T||0))):0;  // datáfono vs cobros con tarjeta (sin gastos)
+    const delta = df>0?(df-(bancTAuto+(t.debeByFp.T||0)+t.cardAdj+(isC?0:t.cardAdjTasa))):0;  // datáfono vs cobros con tarjeta (sin gastos)
     const cashE = cajaAutoDay - delta;
     const internalCaja = +(t.internalCaja||0);
     // Clasifica los traspasos internos del día
@@ -12049,7 +12071,7 @@ function _openCambioDiagnostico(parentBack){
   const _efDay = isC?(_tToday.byFp.E||0):((_tToday.byFp.E||0)+(_tToday.tasasByFp.E||0));
   const _autoTD = isC?(_tToday.byFp.T||0):((_tToday.byFp.T||0)+(_tToday.tasasByFp.T||0));
   const _dfD = parseFloat(dfMap[currentDate]||0);
-  const _deltaD = _dfD>0?Math.min(_dfD-(_autoTD+(_tToday.debeByFp.T||0)),_efDay):0;
+  const _deltaD = _dfD>0?Math.min(_dfD-(_autoTD+(_tToday.debeByFp.T||0)+_tToday.cardAdj+(isC?0:_tToday.cardAdjTasa)),_efDay):0;
   const cajaLiveSinCambio = (_efDay-_deltaD) + saCC.caja + (+_tToday.internalCaja||0);
   // Diff: diff entre física actual y chain forward hasta HOY
   const resDiff = +(resPhysical - resAcum).toFixed(2);
@@ -13629,7 +13651,7 @@ $('#jsonInput').onchange=async ev=>{
             for(const x of (inc||[])){ if(x && !seen.has(x.url)){ merged.push(x); seen.add(x.url); } }
             return merged;
           }
-          if(k === 'caja.tarifas.rules.v1'){
+          if(k === 'caja.tarifas.rules.v1' || k === 'caja.cempla.tarifas.rules.v1'){
             // Array de reglas · dedup por id
             const seen = new Set((cur||[]).map(x => x && x.id));
             const merged = (cur||[]).slice();
@@ -13720,7 +13742,7 @@ $('#jsonInput').onchange=async ev=>{
         if(_keysApplied.includes('caja.saldoInicial.trafic.v1') || _keysApplied.includes('caja.saldoInicial.cempla.v1')) parts.push(isCA?'Saldo inicial':'Saldo inicial');
         if(_keysApplied.includes('caja.config.v1')) parts.push(isCA?'Configuració':'Configuración');
         if(_keysApplied.includes('caja.calendar.history.v1')) parts.push(isCA?'Cites':'Citas');
-        if(_keysApplied.includes('caja.tarifas.rules.v1')) parts.push(isCA?'Tarifes':'Tarifas');
+        if(_keysApplied.includes('caja.tarifas.rules.v1') || _keysApplied.includes('caja.cempla.tarifas.rules.v1')) parts.push(isCA?'Tarifes':'Tarifas');
         const summary = parts.length ? parts.join(' · ') : `${_keysApplied.length} ${isCA?'claus':'claves'}`;
         log.push(isCA?`Còpia completa (${summary})`:`Copia completa (${summary})`);
         // 🚨 Si falló validación, mostrar modal rojo bloqueante
@@ -19020,7 +19042,9 @@ function showConfigWizard(isFirstRun){
 function openTariffsEditor(){
   const isCA = (typeof currentLang !== 'undefined' && currentLang === 'ca');
   const L = (ca, es) => isCA ? ca : es;
-  let rules = (window._getTariffRules() || []).map(r => Object.assign({}, r));
+  const _tCo = currentCompany === 'cempla' ? 'cempla' : 'trafic';
+  const _tCoName = _tCo === 'cempla' ? ((window.CFG&&CFG.company2&&CFG.company2.name)||'Empresa 2') : ((window.CFG&&CFG.company1&&CFG.company1.name)||'Empresa 1');
+  let rules = (window._getTariffRules(_tCo) || []).map(r => Object.assign({}, r));
   const back = document.createElement('div');
   back.className = 'modal-back';
   back.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:100003;backdrop-filter:blur(8px);padding:20px;overflow-y:auto';
@@ -19062,7 +19086,7 @@ function openTariffsEditor(){
         </div>
         <button data-testid="tariff-delete-${idx}" type="button" data-action="delete" style="padding:9px 12px;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;border-radius:6px;cursor:pointer;font-family:Georgia,serif;font-size:12px;height:36px">🗑 ${L('Eliminar','Eliminar')}</button>
       </div>
-      <label style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;cursor:pointer;font-size:12px;color:#cbd5e1;line-height:1.45">
+      <label style="display:${_tCo==='cempla'?'none':'flex'};align-items:flex-start;gap:8px;margin-top:10px;cursor:pointer;font-size:12px;color:#cbd5e1;line-height:1.45">
         <input data-testid="tariff-owncol-${idx}" type="checkbox" data-field="ownColumn" ${r.ownColumn ? 'checked' : ''} style="margin-top:2px;width:15px;height:15px;accent-color:#14b8a6;cursor:pointer">
         <span><b>${L('Mostrar com a columna pròpia a les estadístiques','Mostrar como columna propia en estadísticas')}</b><br><span style="color:#64748b;font-size:11px">${L('Sortirà apart a la taula principal i al gràfic de Trànsit i a l\'Informe anual (es resta del seu tipus). Desmarcat: només surt al desglossament final.','Saldrá aparte en la tabla principal y el gráfico de Tráfico y en el Informe anual (se resta de su tipo). Desmarcado: solo sale en el desglose final.')}</span></span>
       </label>
@@ -19108,6 +19132,7 @@ function openTariffsEditor(){
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:12px">
       <div>
         <h2 style="margin:0;color:#14b8a6;font-size:22px">💰 ${L('Tarifes personalitzades','Tarifas personalizadas')}</h2>
+        <div data-testid="tariffs-company" style="display:inline-block;margin-top:8px;padding:4px 12px;border-radius:999px;background:${_tCo==='cempla'?'rgba(236,72,153,.15)':'rgba(20,184,166,.15)'};border:1px solid ${_tCo==='cempla'?'#ec4899':'#14b8a6'};color:${_tCo==='cempla'?'#f9a8d4':'#5eead4'};font-size:12px;font-weight:700">🏢 ${L('Regles de','Reglas de')} ${escapeHtml(_tCoName)} · ${L("no es barregen amb l'altra empresa",'no se mezclan con la otra empresa')}</div>
         <p style="color:#94a3b8;margin:8px 0 0;font-size:12.5px;line-height:1.55">${L('Cada regla combina fins a 3 filtres (tipus, grup, import) i classifica el resultat com el nom que triïs. La regla més específica guanya. Si esborres totes les regles, l\'app torna al comportament original.','Cada regla combina hasta 3 filtros (tipo, grupo, importe) y clasifica el resultado como el nombre que elijas. La regla más específica gana. Si borras todas las reglas, la app vuelve al comportamiento original.')}</p>
       </div>
       <button data-testid="tariffs-close" id="tariffsClose" type="button" style="background:none;border:none;color:#94a3b8;font-size:26px;cursor:pointer;padding:0 4px;line-height:1">×</button>
@@ -19151,7 +19176,7 @@ function openTariffsEditor(){
       alert(L('⚠️ Cada regla ha de tenir un nom («Classifica com…») i almenys un criteri (tipus, grup o import).','⚠️ Cada regla debe tener un nombre («Clasificar como…») y al menos un criterio (tipo, grupo o importe).'));
       return;
     }
-    window._saveTariffRules(rules);
+    window._saveTariffRules(rules, _tCo);
     back.remove();
     try{ toast('💰 '+L('Tarifes desades. Es re-classificaran a partir d\'ara.','Tarifas guardadas. Se reclasificarán a partir de ahora.'), 4500); }catch(_){}
     try{ if(typeof render==='function') render(); }catch(_){}
@@ -20275,6 +20300,8 @@ document.addEventListener('keydown', function(ev){
   function loadCfg(row){ try{ const c = JSON.parse(localStorage.getItem(STORAGE_KEY(row))||'{"overrides":{},"custom":[],"hidden":[]}'); if(!Array.isArray(c.hidden)) c.hidden = []; return c; }catch(_){ return {overrides:{},custom:[],hidden:[]}; } }
   function saveCfg(row, cfg){ try{ localStorage.setItem(STORAGE_KEY(row), JSON.stringify(cfg)); }catch(_){} }
   function escapeHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  // El precio se configura en la rosca: no se muestra en la etiqueta del chip
+  function stripPrice(s){ return String(s==null?'':s).replace(/\s*\(\s*\d+(?:[.,]\d+)?\s*€\s*\)/g,'').trim(); }
   // Aplicar overrides a chips del sistema + añadir custom. Idempotente.
   function applyChipCustomizations(){
     for(const row of Object.keys(ROWS)){
@@ -20297,7 +20324,8 @@ document.addEventListener('keydown', function(ev){
         }
         const ov = cfg.overrides[i];
         if(!ov) return;
-        if(ov.label!=null && ov.label!=='') c.textContent = ov.label;
+        if(ov.label!=null && ov.label!=='' && row!=='dh') c.textContent = stripPrice(ov.label);
+        else if(ov.label!=null && ov.label!=='') c.textContent = ov.label;
         if(ov.preu!=null && ov.preu!=='') c.dataset.preu = String(ov.preu);
       });
       // Eliminar custom chips viejos y re-render
@@ -20316,7 +20344,7 @@ document.addEventListener('keydown', function(ev){
           // el handler global sobrescribe nuestro valor con `undefined`.
           if(row === 'dh') sp.dataset.t = cc.tipo;
         }
-        sp.textContent = cc.label || cc.c || '(sin etiqueta)';
+        sp.textContent = (row!=='dh' ? stripPrice(cc.label || cc.c) : (cc.label || cc.c)) || '(sin etiqueta)';
         if(cc.color){ sp.style.background = cc.color; sp.style.borderColor = cc.color; sp.style.color = '#fff'; }
         // Click: para 'priv' y 'priv-cempla' NO hace falta onclick propio porque el
         // handler delegado en el padre #chips-priv / #chips-priv-cempla ya actualiza
@@ -20349,7 +20377,8 @@ document.addEventListener('keydown', function(ev){
     const hiddenSet = meta.canDeleteSys ? new Set((cfg.hidden||[]).map(String)) : new Set();
     const sysRows = systemChips.map((c, i) => {
       const ov = cfg.overrides[i] || {};
-      const curLabel = ov.label!=null && ov.label!=='' ? ov.label : (c.textContent||'').trim();
+      const _lbl0 = ov.label!=null && ov.label!=='' ? ov.label : (c.textContent||'').trim();
+      const curLabel = row!=='dh' ? stripPrice(_lbl0) : _lbl0;
       const curPreu = ov.preu!=null && ov.preu!=='' ? ov.preu : (c.dataset.preu||'');
       const roleBadge = c.dataset.role ? `<span style="font-size:9px;background:#065f46;color:#a7f3d0;padding:2px 6px;border-radius:8px;margin-left:5px" title="Chip del sistema · dispara automatismos">SISTEMA</span>` : '';
       const isHidden = hiddenSet.has(String(i));
@@ -20374,7 +20403,7 @@ document.addEventListener('keydown', function(ev){
       </select>` : '';
       return `<tr style="border-bottom:1px solid #1e293b;background:#0b1420">
         <td style="padding:7px;font-size:11px;color:#a78bfa">✨${tipoCell}</td>
-        <td style="padding:7px"><input type="text" data-cust-i="${i}" data-cust-f="label" value="${escapeHtml(cc.label||'')}" placeholder="Etiqueta" style="width:100%;background:#141821 !important;color:#e2e8f0 !important;border:1px solid #334155;border-radius:4px;padding:5px 7px;font-size:12px"/><input type="text" data-cust-i="${i}" data-cust-f="c" value="${escapeHtml(cc.c||'')}" placeholder="Concepto que rellena" style="width:100%;background:#141821 !important;color:#94a3b8 !important;border:1px solid #1e293b;border-radius:4px;padding:4px 7px;font-size:10px;margin-top:3px"/></td>
+        <td style="padding:7px"><input type="text" data-cust-i="${i}" data-cust-f="label" value="${escapeHtml(row!=='dh' ? stripPrice(cc.label||'') : (cc.label||''))}" placeholder="Etiqueta" style="width:100%;background:#141821 !important;color:#e2e8f0 !important;border:1px solid #334155;border-radius:4px;padding:5px 7px;font-size:12px"/><input type="text" data-cust-i="${i}" data-cust-f="c" value="${escapeHtml(cc.c||'')}" placeholder="Concepto que rellena" style="width:100%;background:#141821 !important;color:#94a3b8 !important;border:1px solid #1e293b;border-radius:4px;padding:4px 7px;font-size:10px;margin-top:3px"/></td>
         <td style="padding:7px;width:80px"><input type="text" data-cust-i="${i}" data-cust-f="preu" value="${escapeHtml(cc.preu||'')}" placeholder="—" style="width:100%;background:#141821 !important;color:#fbbf24 !important;border:1px solid #334155;border-radius:4px;padding:5px 7px;font-size:12px;font-weight:700;text-align:right"/></td>
         <td style="padding:7px;text-align:center"><button data-cust-del="${i}" style="background:#991b1b;color:#fff;border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:12px">🗑</button></td>
       </tr>`;
