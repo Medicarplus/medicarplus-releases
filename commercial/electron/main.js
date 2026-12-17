@@ -349,6 +349,29 @@ ipcMain.handle('backup-auto-write', async (_ev, { contents, dir, filename }) => 
   }
 });
 
+// IPC: Importación automática GIC · busca SOLO en la carpeta indicada (sin subcarpetas)
+// un archivo cuyo nombre sea exactamente la fecha (DD-MM-AAAA) con extensión csv/xlsx/xls.
+ipcMain.handle('gic-find-file', async (_ev, { dir, label }) => {
+  try {
+    const fs = require('fs');
+    const pathLib = require('path');
+    if (!dir || !label || !/^\d{2}-\d{2}-\d{4}$/.test(label)) return { ok: false, error: 'bad args' };
+    if (!fs.existsSync(dir)) return { ok: false, error: 'no dir' };
+    const name = fs.readdirSync(dir).find(n => {
+      const ext = pathLib.extname(n).toLowerCase();
+      return ['.csv', '.xlsx', '.xls'].includes(ext) && pathLib.basename(n, pathLib.extname(n)).trim() === label;
+    });
+    if (!name) return { ok: false, error: 'not found' };
+    const full = pathLib.join(dir, name);
+    const st = fs.statSync(full);
+    if (!st.isFile() || st.size > 20 * 1024 * 1024) return { ok: false, error: 'not a file' };
+    const buf = fs.readFileSync(full);
+    return { ok: true, name, mtime: st.mtimeMs, size: st.size, b64: buf.toString('base64') };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+});
+
 ipcMain.handle('backup-save-dialog', async (_ev, { suggestedName, contents, lastDir }) => {
   try {
     const fs = require('fs');

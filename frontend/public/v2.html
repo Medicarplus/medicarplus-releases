@@ -1576,7 +1576,7 @@ const BACKUP_EXCLUDE_KEYS = [
   'caja.snapshots',            // historial local de pushSnapshot (se regenera)
   'caja.ai.history.v1',        // historial consultas IA (efímero)
   'caja.master.ever.v1','caja.plan.preview.v1','caja.sync.modeChosen.v1','caja.aiOnboardSeen',
-  'caja.company','caja.referral.received.v1',   // empresa abierta ahora (no es un dato)
+  'caja.company','caja.referral.received.v1','caja.gic.dir',   // empresa abierta ahora (no es un dato)
   'caja.last_seen_version','caja.calendar.cache.v1','caja.calendar.seen_uids.v1','caja.calendar.unread.v1',
 ];
 try{ window.BACKUP_EXCLUDE_KEYS = BACKUP_EXCLUDE_KEYS; }catch(_){}
@@ -5696,9 +5696,78 @@ document.addEventListener('click', ev => {
 // Refresca al focar el input directamente (por si el usuario navega sin usar chip)
 setTimeout(() => { const dc = $('#dh-concepto'); if(dc){ dc.addEventListener('focus', () => { try{ refreshWorkersDatalist(); }catch(_){} }); } }, 800);
 $('#btnImport').onclick=()=>$('#fileInput').click();
-$('#fileInput').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const name=(f.name||'').toLowerCase();const buf=await f.arrayBuffer();if(name.endsWith('.xlsx')||name.endsWith('.xls')){if(typeof XLSX==='undefined'){toast('❌ Lector Excel no disponible — usa CSV');return}const wb=XLSX.read(buf,{type:'array'});const sheet=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:''});importTrafficRows(rows)}else{let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){text=new TextDecoder('windows-1252').decode(buf)}if(/Ã[©±¡³]/.test(text)){text=new TextDecoder('windows-1252').decode(buf)}const rows=parseCSV(text);importTrafficRows(rows)}}catch(err){toast('Error al importar: '+err.message,3500)}ev.target.value=''};
+$('#fileInput').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{if(currentCompany==='trafic'){try{const _p=window.appInfo&&window.appInfo.getPathForFile&&window.appInfo.getPathForFile(f);if(_p&&_p.dir){localStorage.setItem('caja.gic.dir',_p.dir);setTimeout(()=>{try{_gicAutoScan()}catch(_){}},4000)}}catch(_){}}const name=(f.name||'').toLowerCase();const buf=await f.arrayBuffer();if(name.endsWith('.xlsx')||name.endsWith('.xls')){if(typeof XLSX==='undefined'){toast('❌ Lector Excel no disponible — usa CSV');return}const wb=XLSX.read(buf,{type:'array'});const sheet=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:''});importTrafficRows(rows)}else{let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){text=new TextDecoder('windows-1252').decode(buf)}if(/Ã[©±¡³]/.test(text)){text=new TextDecoder('windows-1252').decode(buf)}const rows=parseCSV(text);importTrafficRows(rows)}}catch(err){toast('Error al importar: '+err.message,3500)}ev.target.value=''};
 function parseCSV(text){const out=[];let row=[],cell='',inQ=false;for(let i=0;i<text.length;i++){const c=text[i];if(inQ){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else inQ=false}else cell+=c}else{if(c==='"')inQ=true;else if(c===';'){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(c==='\r'){}else cell+=c}}if(cell.length||row.length){row.push(cell);out.push(row)}return out.filter(r=>r.some(x=>x&&x.trim()!==''))}
-async function importTrafficRows(rows){if(!rows.length){toast('Archivo vacío');return}const header=rows[0].map(s=>String(s).trim().toUpperCase());const idx=name=>header.findIndex(h=>h===name||h.startsWith(name));const iFecha=idx('FECHA'),iNombre=idx('NOMBRE'),iAp1=idx('APELLIDO1'),iAp2=idx('APELLIDO2'),iTipo=idx('TIPO'),iGrupo=idx('GRUPO'),iImporte=idx('IMPORTE');
+// 📥 Dic 2026 · Importación AUTOMÁTICA del CSV de GIC (solo escritorio · Empresa 1).
+//   Busca en la última carpeta desde la que se importó un archivo llamado exactamente
+//   DD-MM-AAAA (.csv/.xlsx/.xls) de hoy (y de los 2 días anteriores, por si se cerró el programa).
+//   · Solo importa filas de esa fecha · solo añade clientes nuevos (nunca borra nada).
+//   · Si el usuario borra una entrada importada, no vuelve a entrar (se recuerdan las filas ya importadas).
+//   · «Rechazar» quita lo importado automáticamente de ese archivo y no lo vuelve a intentar.
+const GIC_AUTO_KEY='caja.gic.auto.v1';
+function _gicLoad(){ try{ return JSON.parse(localStorage.getItem(GIC_AUTO_KEY)||'{}')||{}; }catch(_){ return {}; } }
+function _gicSave(m){ localStorage.setItem(GIC_AUTO_KEY, JSON.stringify(m)); }
+function _gicDecodeRows(name, b64){
+  const bin=atob(b64); const buf=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) buf[i]=bin.charCodeAt(i);
+  if(/\.xlsx?$/i.test(name)){ if(typeof XLSX==='undefined') return null; const wb=XLSX.read(buf,{type:'array'}); return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''}); }
+  let text; try{ text=new TextDecoder('utf-8',{fatal:true}).decode(buf); }catch(e){ text=new TextDecoder('windows-1252').decode(buf); }
+  if(/Ã[©±¡³]/.test(text)) text=new TextDecoder('windows-1252').decode(buf);
+  return parseCSV(text);
+}
+let _gicBusy=false;
+async function _gicAutoScan(){
+  if(_gicBusy) return;
+  if(!(window.appInfo && typeof window.appInfo.findGicFile==='function')) return;
+  if(currentCompany!=='trafic') return;
+  const dir=localStorage.getItem('caja.gic.dir'); if(!dir) return;
+  _gicBusy=true;
+  try{
+    const map=_gicLoad(); const now=new Date();
+    for(let back=2; back>=0; back--){
+      const d=new Date(now.getFullYear(), now.getMonth(), now.getDate()-back);
+      const p=n=>String(n).padStart(2,'0');
+      const iso=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`, label=`${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}`;
+      const rec=map[iso]||{};
+      if(rec.rejected) continue;
+      const res=await window.appInfo.findGicFile(dir, label);
+      if(!res || !res.ok) continue;
+      if(rec.mtime===res.mtime && rec.size===res.size) continue;   // sin cambios desde la última vez
+      const rows=_gicDecodeRows(res.name, res.b64);
+      let out=null;
+      if(rows && rows.length) out=await importTrafficRows(rows,{auto:true, onlyDate:iso, knownSigs:new Set(rec.sigs||[])});
+      const sigs=new Set(rec.sigs||[]); ((out&&out.sigs)||[]).forEach(x=>sigs.add(x));
+      map[iso]=Object.assign({}, rec, {file:res.name, mtime:res.mtime, size:res.size, sigs:[...sigs], ids:[...(rec.ids||[]), ...((out&&out.ids)||[])], at:Date.now()});
+      _gicSave(map);
+      if(out && out.added>0) _gicNotice(iso, res.name, out.added);
+    }
+  }catch(err){ console.warn('[gic-auto]', err); }
+  finally{ _gicBusy=false; }
+}
+function _gicNotice(iso, file, added){
+  document.querySelectorAll('[data-testid="gic-auto-notice"]').forEach(x=>x.remove());
+  const el=document.createElement('div'); el.setAttribute('data-testid','gic-auto-notice');
+  el.style.cssText='position:fixed;right:20px;bottom:20px;z-index:100050;max-width:400px;background:#0f172a;border:2px solid #22c55e;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.55);color:#e2e8f0;font-size:13px;line-height:1.45';
+  el.innerHTML=`<div style="font-weight:800;color:#22c55e;margin-bottom:4px">📥 Importado automáticamente</div>
+    <div><b>${escapeHtml(file)}</b> · ${added} entrada(s) nueva(s) en el día <b>${iso.split('-').reverse().join('/')}</b>.</div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn" data-testid="gic-auto-view" style="flex:1;background:#166534;border-color:#166534;color:#fff;font-weight:700">Ver día</button>
+      <button class="btn" data-testid="gic-auto-reject" style="flex:1;background:#7f1d1d;border-color:#7f1d1d;color:#fff;font-weight:700">Rechazar</button>
+      <button class="btn" data-testid="gic-auto-ok" style="flex:0 0 auto">OK</button>
+    </div>`;
+  document.body.appendChild(el);
+  el.querySelector('[data-testid="gic-auto-ok"]').onclick=()=>el.remove();
+  el.querySelector('[data-testid="gic-auto-view"]').onclick=()=>{ el.remove(); if(currentCompany==='trafic') setDate(iso); };
+  el.querySelector('[data-testid="gic-auto-reject"]').onclick=()=>{
+    if(!confirm(`¿Rechazar la importación automática de ${file}?\n\nSe quitarán las entradas que se importaron solas de este archivo y no se volverá a importar automáticamente. Podrás importarlo a mano como siempre.`)) return;
+    const map=_gicLoad(); const rec=map[iso]||{}; const ids=new Set(rec.ids||[]);
+    if(currentCompany==='trafic' && ids.size){ state.byDate[iso]=(state.byDate[iso]||[]).filter(e=>!ids.has(e.id)); saveState(); render(); }
+    map[iso]=Object.assign({}, rec, {rejected:true, ids:[]}); _gicSave(map);
+    el.remove(); toast('Importación automática rechazada · '+file, 4000);
+  };
+}
+setTimeout(()=>{ try{ _gicAutoScan(); }catch(_){} }, 8000);
+setInterval(()=>{ try{ _gicAutoScan(); }catch(_){} }, 5*60*1000);
+async function importTrafficRows(rows,opts){opts=opts||{};const _say=opts.auto?(()=>{}):toast;if(!rows.length){_say('Archivo vacío');return}const header=rows[0].map(s=>String(s).trim().toUpperCase());const idx=name=>header.findIndex(h=>h===name||h.startsWith(name));const iFecha=idx('FECHA'),iNombre=idx('NOMBRE'),iAp1=idx('APELLIDO1'),iAp2=idx('APELLIDO2'),iTipo=idx('TIPO'),iGrupo=idx('GRUPO'),iImporte=idx('IMPORTE');
   // Detecta columna DNI/NIE/Documento (para búsqueda por DNI en el buscador del panel Tráfico).
   // Usamos .includes() (no startsWith) para captar variantes como "Nº DOCUMENTO", "NIF/DNI", "DNI/NIE", etc.
   const DNI_KEYWORDS=['DNI','NIE','NIF','DOCUMENTO','IDENTIFICACION','IDENTIFICACIÓN','IDENTIDAD','PASAPORTE'];
@@ -5767,14 +5836,14 @@ async function importTrafficRows(rows){if(!rows.length){toast('Archivo vacío');
   }
   const iFp=fpCols[0]??-1,iFpTasa=fpCols[1]??iFp;
   const detectMsg=fpCols.length?` · FP detectada col.${fpCols.map(c=>c+1).join('/')}`:' · sin FP (todo Efectivo)';
-  if(iFecha<0||iImporte<0){toast('Cabeceras no reconocidas');return}
+  if(iFecha<0||iImporte<0){_say('Cabeceras no reconocidas');return}
   const data=rows.slice(1);const grouped={};let total=0,dates=new Set();
   // Normaliza FP: si el valor viene entero como "EFECTIVO"/"TARJETA"/"BIZUM"/"TRANSFERENCIA", extrae primera letra correcta
   const normFp=v=>{const s=String(v||'').trim().toUpperCase();if(!s)return 'E';if(/^TAR/.test(s)||s==='T')return 'T';if(/^BIZ/.test(s)||s==='B')return 'B';if(/^TRA/.test(s)||s==='X')return 'X';if(/^EFE/.test(s)||s==='E')return 'E';return s[0]||'E'};
-  data.forEach(r=>{const fechaRaw=String(r[iFecha]||'').trim();if(!fechaRaw)return;const m=fechaRaw.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);if(!m)return;let[_,d,mo,y]=m;if(y.length===2)y='20'+y;const iso=`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`;const nombre=[String(r[iNombre]||'').trim(),String(r[iAp1]||'').trim(),String(r[iAp2]||'').trim()].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()||'(sin nombre)';const fpVal=iFp>=0?normFp(r[iFp]):'E';const fpTasaVal=iFpTasa>=0?normFp(r[iFpTasa]):fpVal;let tipoRaw=String(r[iTipo]||'').trim()||'Otro';if(iCateg>=0){const cat=String(r[iCateg]||'').trim();if(cat&&!tipoRaw.toLowerCase().includes(cat.toLowerCase()))tipoRaw=tipoRaw+', '+cat;}const e={id:uid(),kind:'TRAF',_csv:true,tipo:tipoRaw,grupo:String(r[iGrupo]||'').trim()||'-',nombre,dni:iDni>=0?String(r[iDni]||'').trim():'',importe:num(r[iImporte]),descuento:0,tasa:iTasas.length?iTasas.reduce((s,i)=>s+num(r[i]),0):0,fp:fpVal,fpTasa:fpTasaVal,retorno:false};if(e.importe===0&&e.tasa===0&&!nombre)return;(grouped[iso]||=[]).push(e);total++;dates.add(iso)});
-  if(!total){toast('No se han encontrado filas válidas');return}
-  let added=0,skipped=0,backfilled=0;for(const[date,arr]of Object.entries(grouped)){const list=entriesOf(date);for(const e of arr){const dup=list.find(x=>x._csv&&x.nombre===e.nombre&&x.tipo===e.tipo&&x.importe===e.importe&&x.tasa===e.tasa);if(dup){if(e.dni&&!dup.dni){dup.dni=e.dni;backfilled++}skipped++;continue}list.push(e);added++}}
-  saveState();const first=[...dates].sort()[0];if(first)setDate(first);else render();
+  data.forEach(r=>{const fechaRaw=String(r[iFecha]||'').trim();if(!fechaRaw)return;const m=fechaRaw.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);if(!m)return;let[_,d,mo,y]=m;if(y.length===2)y='20'+y;const iso=`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`;if(opts.onlyDate&&iso!==opts.onlyDate)return;const nombre=[String(r[iNombre]||'').trim(),String(r[iAp1]||'').trim(),String(r[iAp2]||'').trim()].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()||'(sin nombre)';const fpVal=iFp>=0?normFp(r[iFp]):'E';const fpTasaVal=iFpTasa>=0?normFp(r[iFpTasa]):fpVal;let tipoRaw=String(r[iTipo]||'').trim()||'Otro';if(iCateg>=0){const cat=String(r[iCateg]||'').trim();if(cat&&!tipoRaw.toLowerCase().includes(cat.toLowerCase()))tipoRaw=tipoRaw+', '+cat;}const e={id:uid(),kind:'TRAF',_csv:true,tipo:tipoRaw,grupo:String(r[iGrupo]||'').trim()||'-',nombre,dni:iDni>=0?String(r[iDni]||'').trim():'',importe:num(r[iImporte]),descuento:0,tasa:iTasas.length?iTasas.reduce((s,i)=>s+num(r[i]),0):0,fp:fpVal,fpTasa:fpTasaVal,retorno:false};if(e.importe===0&&e.tasa===0&&!nombre)return;(grouped[iso]||=[]).push(e);total++;dates.add(iso)});
+  if(!total){_say('No se han encontrado filas válidas');return}
+  let added=0,skipped=0,backfilled=0;const _ids=[],_sigs=[];for(const[date,arr]of Object.entries(grouped)){const list=entriesOf(date);for(const e of arr){const _sig=[e.nombre,e.tipo,e.importe,e.tasa,e.dni].join('|');_sigs.push(_sig);if(opts.knownSigs&&opts.knownSigs.has(_sig)){skipped++;continue}const dup=list.find(x=>x._csv&&x.nombre===e.nombre&&x.tipo===e.tipo&&x.importe===e.importe&&x.tasa===e.tasa);if(dup){if(e.dni&&!dup.dni){dup.dni=e.dni;backfilled++}skipped++;continue}list.push(e);_ids.push(e.id);added++}}
+  saveState();const first=[...dates].sort()[0];if(opts.auto){render()}else if(first)setDate(first);else render();
   // 🤖 Auto-match assistència: per cada dia importat, quadra CSV amb cites del calendari
   let autoMsg='';
   try{
@@ -5783,6 +5852,7 @@ async function importTrafficRows(rows){if(!rows.length){toast('Archivo vacío');
       autoMsg = ` · 🤖 Cites auto-marcades: ${autoRes.ok} vinieron, ${autoRes.no} no vinieron`;
     }
   }catch(e){ console.warn('auto-mark failed', e); }
+  if(opts.auto) return {added, ids:_ids, sigs:_sigs};
   toast(`✅ Importado: ${added} entrada(s)${skipped?`, ${skipped} duplicada(s) ignorada(s)`:''}${backfilled?`, 🪪 ${backfilled} DNI rellenado(s) en entradas antiguas`:''}${detectMsg}${autoMsg}`,5000)
 }
 // Helper: setting global "count zero" per computar 0€ com entrada o no (default: false)
@@ -17641,6 +17711,7 @@ const LAST_SEEN_VERSION_KEY = 'caja.last_seen_version';
 const CHANGELOG = [
   { version:'2.4.5', date:'17/12/2026', highlights:[
     '💵 <b>Cajón de cambio y caja, el mismo efectivo</b>: al usar ✏️ Modificar en la Reserva de cambio, la diferencia se pasa de la caja al cajón (o al revés). El total de efectivo no cambia, igual que cuando cambias billetes por monedas.',
+    '📥 <b>Importación automática del CSV de GIC</b>: guarda el archivo de GIC con la fecha del día como nombre (por ejemplo <b>17-12-2026</b>) en la misma carpeta de siempre. El programa lo detecta al abrirse y cada 5 minutos, y lo importa solo en ese día. Si vuelves a guardar el archivo con más clientes, añade solo los nuevos. Si pulsas <b>Rechazar</b>, quita lo importado y ese archivo ya no se importa solo. Borrar el archivo de la carpeta no quita nada del programa.',
     '⚠ <b>Aviso si el cajón de cambio no cuadra</b>: si la Reserva de cambio se ha modificado sin registrar ningún movimiento, el Cierre del día te avisa. Con un clic indicas qué pasó y todo vuelve a cuadrar.',
   ]},
   { version:'2.4.4', date:'11/12/2026', highlights:[

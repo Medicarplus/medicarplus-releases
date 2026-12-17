@@ -90,4 +90,6 @@ contextBridge.exposeInMainWorld('appInfo', {
   //   Devuelve { ok, path, dir, filename } con la ruta OS real para el panel.
   autoWriteBackup: (contents, dir, filename) =>
     ipcRenderer.invoke('backup-auto-write', { contents, dir, filename }),
+  // dic 2026 · Importación automática del CSV de GIC (solo la última carpeta usada)
+  findGicFile: (dir, label) => ipcRenderer.invoke('gic-find-file', { dir, label }),
 });
