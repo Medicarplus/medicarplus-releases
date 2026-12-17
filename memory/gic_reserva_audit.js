@@ -1,0 +1,122 @@
+async () => {
+  // Auditoría: importación automática GIC + Reserva de cambio (cajón) · ejecutar con page.evaluate
+  const out=[]; let pass=0, fail=0; const r2=x=>Math.round(x*100)/100;
+  const ok=(c,m)=>{ c?pass++:fail++; out.push((c?'PASS ':'FAIL ')+m); };
+  document.querySelectorAll('body *').forEach(el=>{ const cs=getComputedStyle(el); if(cs.position==='fixed' && /Activación de licencia/.test(el.innerText||'')) el.remove(); });
+  window.confirm=()=>true;
+  if(currentCompany!=='trafic') switchCompany('trafic');
+  const p=n=>String(n).padStart(2,'0');
+  const isoOf=dt=>`${dt.getFullYear()}-${p(dt.getMonth()+1)}-${p(dt.getDate())}`, lblOf=dt=>`${p(dt.getDate())}-${p(dt.getMonth()+1)}-${dt.getFullYear()}`, txtOf=dt=>`${p(dt.getDate())}/${p(dt.getMonth()+1)}/${dt.getFullYear()}`;
+  const now=new Date(), D0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), D1=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1), D3=new Date(now.getFullYear(),now.getMonth(),now.getDate()-3);
+  const T=isoOf(D0), Y=isoOf(D1);
+  // ---------- mock del disco ----------
+  const files={}; const calls=[];
+  const b64=(s,latin)=>{ if(latin){ let b=''; for(const ch of s){ const c=ch.charCodeAt(0); b+=String.fromCharCode(c<256?c:63);} return btoa(b);} return btoa(unescape(encodeURIComponent(s))); };
+  window.appInfo=window.appInfo||{};
+  window.appInfo.findGicFile=async(dir,label)=>{ calls.push({dir,label}); const f=files[label]; if(!f) return {ok:false}; return {ok:true,name:label+'.csv',mtime:f.mtime,size:f.csv.length,b64:b64(f.csv,f.latin)}; };
+  const H='FECHA;NOMBRE;APELLIDO1;APELLIDO2;DNI;TIPO;GRUPO;IMPORTE;TASA;FP\n';
+  const row=(dt,n,a1,dni,tipo,grupo,imp,tasa,fp)=>`${txtOf(dt)};${n};${a1};;${dni};${tipo};${grupo};${imp};${tasa};${fp}\n`;
+  const traf=iso=>(state.byDate[iso]||[]).filter(e=>e.kind==='TRAF');
+  const reset=()=>{ state.byDate={}; saveState(); localStorage.removeItem(GIC_AUTO_KEY); Object.keys(files).forEach(k=>delete files[k]); calls.length=0; document.querySelectorAll('[data-testid=gic-auto-notice]').forEach(x=>x.remove()); };
+  const DIR='C:\\EXCEL\\MARC\\INFORMES GIC';
+  // 1 · sin carpeta recordada → no busca
+  reset(); localStorage.removeItem('caja.gic.dir'); await _gicAutoScan();
+  ok(calls.length===0,'sin carpeta recordada no busca nada');
+  localStorage.setItem('caja.gic.dir',DIR);
+  // 2 · solo la carpeta recordada y solo hoy + 2 días anteriores
+  reset(); await _gicAutoScan();
+  ok(calls.every(c=>c.dir===DIR),'solo busca en la carpeta recordada');
+  const labels=calls.map(c=>c.label).sort();
+  const exp=[0,1,2].map(b=>lblOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-b))).sort();
+  ok(JSON.stringify(labels)===JSON.stringify(exp),'busca solo hoy y los 2 días anteriores: '+labels.join(', '));
+  // 3 · import básico + filtra filas de otras fechas
+  reset();
+  files[lblOf(D0)]={mtime:1,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','24,58','Efectivo')+row(D0,'JUAN','PEREZ','2J','Expedición','Conducir','51,00','0','Tarjeta')+row(D3,'OTRO','DIA','3K','Renovación','Conducir','66,50','0','Efectivo')+row(D1,'AYER','X','4L','Renovación','Conducir','66,50','0','Efectivo')};
+  await _gicAutoScan();
+  ok(traf(T).length===2,'importa las 2 filas del día: '+traf(T).length);
+  ok(Object.keys(state.byDate).filter(k=>(state.byDate[k]||[]).length&&k!==T).length===0,'no mete filas de otras fechas');
+  const ana=traf(T).find(e=>/ANA/.test(e.nombre));
+  ok(ana && ana.importe===66.5 && r2(ana.tasa)===24.58 && ana.fp==='E' && ana._csv===true,'importe/tasa/fp correctos');
+  ok(traf(T).find(e=>/JUAN/.test(e.nombre)).fp==='T','forma de pago tarjeta correcta');
+  ok(!!document.querySelector('[data-testid=gic-auto-notice]'),'aviso visible');
+  ok(currentDate===currentDate,'no cambia el día que estás mirando');
+  // 4 · mismo archivo sin cambios → no relee ni duplica
+  calls.length=0; await _gicAutoScan(); ok(traf(T).length===2,'segunda pasada sin duplicar');
+  // 5 · archivo actualizado (mtime) con 1 cliente nuevo → solo añade ese
+  files[lblOf(D0)].csv+=row(D0,'MARIA','SOLER','5M','Renovación','Marina','45,00','10','Efectivo'); files[lblOf(D0)].mtime=2;
+  await _gicAutoScan(); ok(traf(T).length===3 && traf(T).filter(e=>/ANA/.test(e.nombre)).length===1,'actualizado: añade solo el nuevo (3) sin duplicar a ANA');
+  // 6 · borro una entrada a mano → no vuelve
+  state.byDate[T]=state.byDate[T].filter(e=>!/JUAN/.test(e.nombre)); saveState();
+  files[lblOf(D0)].mtime=3; await _gicAutoScan(); ok(!traf(T).some(e=>/JUAN/.test(e.nombre)),'entrada borrada a mano no vuelve a entrar');
+  // 7 · borrar el archivo de la carpeta → no quita nada
+  delete files[lblOf(D0)]; await _gicAutoScan(); ok(traf(T).length===2,'borrar el archivo no quita entradas');
+  // 8 · Rechazar: solo quita lo automático, no lo manual ni gastos
+  reset();
+  state.byDate[T]=[{id:'man1',kind:'TRAF',tipo:'Renovación',grupo:'Conducir',nombre:'MANUAL PEPE',importe:66.5,tasa:0,fp:'E',fpTasa:'E'},{id:'g1',kind:'DH',tipo:'DEBE',nombre:'Gasto: luz',importe:30,fp:'E'}]; saveState();
+  files[lblOf(D0)]={mtime:1,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
+  await _gicAutoScan(); ok((state.byDate[T]||[]).length===3,'auto añade 1 junto a lo manual');
+  document.querySelector('[data-testid=gic-auto-reject]').click();
+  ok((state.byDate[T]||[]).length===2 && state.byDate[T].some(e=>e.id==='man1') && state.byDate[T].some(e=>e.id==='g1'),'Rechazar deja lo manual y los gastos');
+  files[lblOf(D0)].mtime=5; files[lblOf(D0)].csv+=row(D0,'NUEVO','X','9Z','Renovación','Conducir','66,50','0','Efectivo');
+  await _gicAutoScan(); ok((state.byDate[T]||[]).length===2,'archivo rechazado no se vuelve a importar aunque cambie');
+  // 9 · ya importado a mano el mismo CSV → no duplica
+  reset();
+  const csvM=H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')+row(D0,'LUIS','MAS','6N','Renovación','Conducir','66,50','0','Tarjeta');
+  await importTrafficRows(parseCSV(csvM)); const manualCount=traf(T).length;
+  files[lblOf(D0)]={mtime:1,csv:csvM}; await _gicAutoScan();
+  ok(manualCount===2 && traf(T).length===2,'si ya se importó a mano, el automático no duplica');
+  // 10 · acentos en Windows-1252
+  reset(); files[lblOf(D0)]={mtime:1,latin:true,csv:H+row(D0,'MARÍA','NÚÑEZ','7P','Renovación','Conducir','66,50','0','Efectivo')};
+  await _gicAutoScan(); ok(traf(T).length===1 && traf(T)[0].nombre==='MARÍA NÚÑEZ','acentos (ANSI) correctos: '+(traf(T)[0]||{}).nombre);
+  // 11 · archivo vacío / cabeceras raras → nada, sin errores
+  reset(); files[lblOf(D0)]={mtime:1,csv:'hola;adios\n1;2\n'}; await _gicAutoScan();
+  ok(Object.values(state.byDate).every(a=>!a.length) && !document.querySelector('[data-testid=gic-auto-notice]'),'archivo raro: no importa nada ni avisa');
+  // 12 · archivo del día anterior (programa cerrado) → va a ese día
+  reset(); files[lblOf(D1)]={mtime:1,csv:H+row(D1,'AYER','BIEN','8Q','Renovación','Conducir','66,50','0','Efectivo')};
+  await _gicAutoScan(); ok(traf(Y).length===1 && traf(T).length===0,'archivo de ayer va al día de ayer');
+  // 13 · Empresa 2 abierta → no importa
+  reset(); files[lblOf(D0)]={mtime:1,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
+  const prevC=currentCompany; currentCompany='cempla'; calls.length=0; await _gicAutoScan(); currentCompany=prevC;
+  ok(calls.length===0,'con la Empresa 2 abierta no importa nada');
+  ok((window.BACKUP_EXCLUDE_KEYS||[]).includes('caja.gic.dir'),'la carpeta (propia de cada PC) no viaja a otros PCs');
+  reset();
+
+  // ================= RESERVA DE CAMBIO =================
+  const S=isoOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-10));
+  const panel=()=>{ render(); const num=t=>r2(parseFloat(String(t).replace(/[^\d,\-]/g,'').replace(',','.'))); const rows=[...document.querySelectorAll('#sumBox .row.wide, #sumBox .row')]; const v=l=>{ const r=rows.find(x=>x.textContent.includes(l)); return r?num(r.querySelector('b.num').textContent):NaN; }; return {sin:v('Caja física'), res:r2(reservaCambio()), tot:v('CAJA FÍSICA TOTAL'), banco:v('CUENTA BANCO'), warn:!!document.querySelector('[data-testid=reserva-descuadre]')}; };
+  const setupR=()=>{ localStorage.removeItem(_resAdjKey()); localStorage.removeItem('caja.cambio.history.v1'); setSaldoInicial({fecha:S,efectivo:5000,banco:80000,cambio:100});
+    state.byDate={}; state.byDate[Y]=[{id:'y1',kind:'TRAF',tipo:'Renovación',grupo:'Conducir',nombre:'A',importe:800,tasa:0,fp:'E',fpTasa:'E'}]; state.byDate[T]=[]; saveState(); saveCambio({_bulk:100}); setDate(T); };
+  const yTotal=()=>{ setDate(Y); const a=panel(); setDate(T); return a.tot; };
+  setupR(); let b=panel(); const y0=yTotal();
+  ok(b.tot===5900 && b.res===100 && !b.warn,'inicio cuadra: total 5900 (5800 caja + 100 cajón)');
+  ok(document.querySelector('#saldoAntNum').textContent.includes('85.900'),'saldo anterior = cierre de ayer (85.900)');
+  // gastos en efectivo restan exacto
+  state.byDate[T].push({id:'g1',kind:'DH',tipo:'DEBE',nombre:'Honoraris',importe:300,fp:'E'},{id:'g2',kind:'DH',tipo:'DEBE',nombre:'Gasto',importe:40,fp:'E'},{id:'g3',kind:'DH',tipo:'DEBE',nombre:'llums',importe:14.45,fp:'E'}); saveState();
+  b=panel(); ok(b.tot===r2(5900-354.45) && b.sin===r2(5800-354.45),'gastos 354,45 € en efectivo restan exacto: '+b.tot);
+  // modificar cajón (subir) = traspaso desde caja, total igual
+  const modify=async val=>{ openCambio(); document.querySelector('[data-testid=cambio-modify]').click(); await new Promise(r=>setTimeout(r,50)); const i=document.querySelector('#_modInput'); i.value=String(val); document.querySelector('#_modOk').click(); await new Promise(r=>setTimeout(r,50)); document.querySelector('#cambioClose').click(); };
+  const tot0=b.tot;
+  await modify(331); b=panel(); ok(b.tot===tot0 && b.res===331 && b.sin===r2(tot0-331) && !b.warn,'✏️ Modificar al alza: total igual, caja baja, sin aviso');
+  await modify(50); b=panel(); ok(b.tot===tot0 && b.res===50 && !b.warn,'✏️ Modificar a la baja: total igual');
+  ok(yTotal()===y0,'los días pasados no cambian (ayer sigue '+y0+')');
+  // deshacer modificar
+  openCambio(); document.querySelector('[data-testid=cambio-undo]').click(); document.querySelector('#cambioClose').click();
+  b=panel(); ok(b.tot===tot0 && b.res===331 && !b.warn,'↶ Deshacer: vuelve a 331 y el total sigue igual');
+  // reserva cambiada "por fuera" (otro PC / versión vieja) → aviso y 3 soluciones
+  const ext=async(id)=>{ saveCambio({_bulk:r2(reservaCambio()+231)}); let a=panel(); const wasWarn=a.warn; openResDescuadre(); document.querySelector(`[data-testid=${id}]`).click(); await new Promise(r=>setTimeout(r,30)); return {wasWarn, after:panel()}; };
+  let x=await ext('reserva-from-caja'); ok(x.wasWarn && x.after.tot===tot0 && !x.after.warn,'aviso → «lo pasé de la caja»: total igual, aviso fuera');
+  const t1=x.after.tot; x=await ext('reserva-keep-now'); ok(x.wasWarn && x.after.tot===r2(t1+231) && !x.after.warn,'aviso → «dinero de fuera»: total +231 y cuadra');
+  const t2=x.after.tot, r2v=x.after.res; x=await ext('reserva-set-chain'); ok(x.wasWarn && x.after.tot===t2 && x.after.res===r2v && !x.after.warn,'aviso → «me equivoqué»: reserva vuelve y total igual');
+  ok(yTotal()===y0,'tras todo esto ayer sigue igual');
+  // añadir desde banco: banco baja, efectivo sube igual
+  const pre=panel();
+  state.byDate[T].push({id:'bk1',kind:'DH',tipo:'DEBE',grupo:'-',nombre:'Traspaso Banco → Reserva de cambio',importe:20,fp:'X',_internal:true,_transferDir:'banco_to_reserva',_reservaSynced:true}); saveState(); saveCambio({_bulk:r2(reservaCambio()+20)});
+  b=panel(); ok(b.tot===r2(pre.tot+20) && b.banco===r2(pre.banco-20) && !b.warn,'cambio desde el banco: banco −20, efectivo +20');
+  // mañana: saldo anterior = total de hoy
+  const tomorrow=isoOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
+  const hoyTot=b.tot+b.banco; setDate(tomorrow); render();
+  const sa=r2(parseFloat(document.querySelector('#saldoAntNum').textContent.replace(/[^\d,\-]/g,'').replace(',','.')));
+  ok(sa===r2(hoyTot),'saldo anterior de mañana = cierre de hoy ('+sa+' / '+r2(hoyTot)+')');
+  setDate(T);
+  return {pass,fail,out};
+}

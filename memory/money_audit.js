@@ -35,6 +35,7 @@
   const END='2026-11-07';
   const runScenario=(name,build,company)=>{
     const prevC=currentCompany; currentCompany=company||'trafic';
+    ['caja.reserva.v1','caja.cempla.reserva.v1','caja.saldoInicial.trafic.v1','caja.saldoInicial.cempla.v1','caja.reserva.ajustes.v1','caja.cempla.reserva.ajustes.v1'].forEach(k=>localStorage.removeItem(k));
     const {days,df}=build();
     state={byDate:JSON.parse(JSON.stringify(days))}; state.byDate[END]=[];
     localStorage.setItem(dfKey(),JSON.stringify(df||{})); saveState();
