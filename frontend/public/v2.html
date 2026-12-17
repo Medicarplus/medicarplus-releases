@@ -1351,7 +1351,7 @@
         </div>
       </div>
       <div class="panel">
-        <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span data-i18n="entries_of_day">Entradas del día</span> <span style="display:inline-flex;gap:8px;align-items:center;margin-left:auto"><button class="btn btn-primary no-print" id="btnImport" data-i18n="import_csv" data-testid="btn-import-csv">📥 Importar CSV / Excel</button><button class="btn btn-danger no-print" id="btnClearDay" data-i18n="clear_day">🗑️ Vaciar día</button></span></h2>
+        <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span data-i18n="entries_of_day">Entradas del día</span> <span style="display:inline-flex;gap:8px;align-items:center;margin-left:auto"><span id="gicAutoStatus" class="no-print" data-testid="gic-auto-status" style="display:none;align-items:center;gap:6px;font-size:11.5px;color:#94a3b8"></span><button class="btn btn-primary no-print" id="btnImport" data-i18n="import_csv" data-testid="btn-import-csv">📥 Importar CSV / Excel</button><button class="btn btn-danger no-print" id="btnClearDay" data-i18n="clear_day">🗑️ Vaciar día</button></span></h2>
         <div id="entryFilters" class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#171a21;border:1px solid #262b36;border-radius:8px;margin-bottom:8px;font-size:12px">
           <span style="color:#7a8394;font-weight:600">🔎 Filtro:</span>
           <div id="filterChips" style="display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:200px"></div>
@@ -1992,6 +1992,7 @@ function applyCompanyUI(){
   if(_impRefChip) _impRefChip.style.display = '';
   const _tasaRefChip = document.querySelector('#chips-dh .chip[data-role="tasa-refund"]');
   if(_tasaRefChip) _tasaRefChip.style.display = isC ? 'none' : '';
+  try{ if(typeof _gicStatus==='function') _gicStatus(); }catch(_){}
   // Socis (opcionals): mostra tants inputs de % com socis configurats. Si no n'hi ha, s'amaga.
   const parts=(window.CFG&&Array.isArray(CFG.partners))?CFG.partners:[];
   document.querySelectorAll('.partner-input').forEach(el=>{
@@ -5696,7 +5697,7 @@ document.addEventListener('click', ev => {
 // Refresca al focar el input directamente (por si el usuario navega sin usar chip)
 setTimeout(() => { const dc = $('#dh-concepto'); if(dc){ dc.addEventListener('focus', () => { try{ refreshWorkersDatalist(); }catch(_){} }); } }, 800);
 $('#btnImport').onclick=()=>$('#fileInput').click();
-$('#fileInput').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{if(currentCompany==='trafic'){try{const _p=window.appInfo&&window.appInfo.getPathForFile&&window.appInfo.getPathForFile(f);if(_p&&_p.dir){localStorage.setItem('caja.gic.dir',_p.dir);setTimeout(()=>{try{_gicAutoScan()}catch(_){}},4000)}}catch(_){}}const name=(f.name||'').toLowerCase();const buf=await f.arrayBuffer();if(name.endsWith('.xlsx')||name.endsWith('.xls')){if(typeof XLSX==='undefined'){toast('❌ Lector Excel no disponible — usa CSV');return}const wb=XLSX.read(buf,{type:'array'});const sheet=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:''});importTrafficRows(rows)}else{let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){text=new TextDecoder('windows-1252').decode(buf)}if(/Ã[©±¡³]/.test(text)){text=new TextDecoder('windows-1252').decode(buf)}const rows=parseCSV(text);importTrafficRows(rows)}}catch(err){toast('Error al importar: '+err.message,3500)}ev.target.value=''};
+$('#fileInput').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{if(currentCompany==='trafic'){try{const _p=window.appInfo&&window.appInfo.getPathForFile&&window.appInfo.getPathForFile(f);if(_p&&_p.dir){localStorage.setItem('caja.gic.dir',_p.dir);_gicStatus();setTimeout(()=>{try{_gicAutoScan()}catch(_){}},4000)}}catch(_){}}const name=(f.name||'').toLowerCase();const buf=await f.arrayBuffer();if(name.endsWith('.xlsx')||name.endsWith('.xls')){if(typeof XLSX==='undefined'){toast('❌ Lector Excel no disponible — usa CSV');return}const wb=XLSX.read(buf,{type:'array'});const sheet=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:''});importTrafficRows(rows)}else{let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){text=new TextDecoder('windows-1252').decode(buf)}if(/Ã[©±¡³]/.test(text)){text=new TextDecoder('windows-1252').decode(buf)}const rows=parseCSV(text);importTrafficRows(rows)}}catch(err){toast('Error al importar: '+err.message,3500)}ev.target.value=''};
 function parseCSV(text){const out=[];let row=[],cell='',inQ=false;for(let i=0;i<text.length;i++){const c=text[i];if(inQ){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else inQ=false}else cell+=c}else{if(c==='"')inQ=true;else if(c===';'){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(c==='\r'){}else cell+=c}}if(cell.length||row.length){row.push(cell);out.push(row)}return out.filter(r=>r.some(x=>x&&x.trim()!==''))}
 // 📥 Dic 2026 · Importación AUTOMÁTICA del CSV de GIC (solo escritorio · Empresa 1).
 //   Busca en la última carpeta desde la que se importó un archivo llamado exactamente
@@ -5715,12 +5716,12 @@ function _gicDecodeRows(name, b64){
   return parseCSV(text);
 }
 let _gicBusy=false;
-async function _gicAutoScan(){
+async function _gicAutoScan(manual){
   if(_gicBusy) return;
   if(!(window.appInfo && typeof window.appInfo.findGicFile==='function')) return;
   if(currentCompany!=='trafic') return;
   const dir=localStorage.getItem('caja.gic.dir'); if(!dir) return;
-  _gicBusy=true;
+  _gicBusy=true; let found=0, waiting=0, rejected=0;
   try{
     const map=_gicLoad(); const now=new Date();
     for(let back=2; back>=0; back--){
@@ -5728,11 +5729,11 @@ async function _gicAutoScan(){
       const p=n=>String(n).padStart(2,'0');
       const iso=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`, label=`${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}`;
       const rec=map[iso]||{};
-      if(rec.rejected) continue;
+      if(rec.rejected){ if(back===0) rejected++; continue; }
       const res=await window.appInfo.findGicFile(dir, label);
       if(!res || !res.ok) continue;
-      if(rec.mtime===res.mtime && rec.size===res.size) continue;   // sin cambios desde la última vez
-      if(Date.now() - (+res.mtime||0) < 20000) continue;            // GIC aún lo está guardando: se lee en la próxima pasada
+      if(rec.mtime===res.mtime && rec.size===res.size){ if(manual && back===0) toast(`📥 ${res.name} ya revisado · sin cambios desde la última vez`, 5000); found++; continue; }   // sin cambios desde la última vez
+      if(Date.now() - (+res.mtime||0) < 20000){ waiting++; continue; }            // GIC aún lo está guardando: se lee en la próxima pasada
       const rows=_gicDecodeRows(res.name, res.b64);
       let out=null;
       if(rows && rows.length) out=await importTrafficRows(rows,{auto:true, onlyDate:iso, knownSigs:new Set(rec.sigs||[])});
@@ -5740,9 +5741,27 @@ async function _gicAutoScan(){
       map[iso]=Object.assign({}, rec, {file:res.name, mtime:res.mtime, size:res.size, sigs:[...sigs], ids:[...(rec.ids||[]), ...((out&&out.ids)||[])], at:Date.now()});
       _gicSave(map);
       if(out && out.added>0) _gicNotice(iso, res.name, out.added);
+      else if(manual || back===0) toast(`📥 ${res.name} revisado · ${rows&&rows.length?'no hay clientes nuevos (ya estaban todos)':'no se han podido leer clientes del archivo'}`, 6000);
+      found++;
     }
   }catch(err){ console.warn('[gic-auto]', err); }
   finally{ _gicBusy=false; }
+  if(manual && !found){
+    const p=n=>String(n).padStart(2,'0'), d=new Date(), lbl=`${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}`;
+    toast(waiting?'📥 El archivo se acaba de guardar · se importará en unos segundos':(rejected?`📥 ${lbl} fue rechazado · impórtalo a mano`:`📥 No hay ningún archivo «${lbl}» en la carpeta ${dir}`), 6500);
+    if(waiting) setTimeout(()=>{ try{ _gicAutoScan(); }catch(_){} }, 22000);
+  }
+  _gicStatus();
+}
+function _gicStatus(){
+  const el=document.getElementById('gicAutoStatus'); if(!el) return;
+  const can=!!(window.appInfo && typeof window.appInfo.findGicFile==='function') && currentCompany==='trafic';
+  el.style.display=can?'inline-flex':'none'; if(!can) return;
+  const dir=localStorage.getItem('caja.gic.dir');
+  const short=dir?dir.split(/[\\/]/).filter(Boolean).slice(-1)[0]:'';
+  el.innerHTML=dir?`📥 Auto GIC: <b style="color:#e2e8f0">${escapeHtml(short)}</b> <button type="button" class="btn" data-testid="gic-scan-now" style="padding:3px 9px;font-size:11px">Buscar ahora</button>`:`📥 Auto GIC: importa una vez a mano para elegir la carpeta`;
+  el.title=dir?('Busca el archivo con la fecha de hoy (DD-MM-AAAA) en: '+dir+' · al abrir y cada 5 minutos'):'La carpeta se recuerda la primera vez que importas un CSV a mano';
+  const b=el.querySelector('[data-testid=gic-scan-now]'); if(b) b.onclick=()=>_gicAutoScan(true);
 }
 function _gicNotice(iso, file, added){
   document.querySelectorAll('[data-testid="gic-auto-notice"]').forEach(x=>x.remove());
@@ -5766,7 +5785,7 @@ function _gicNotice(iso, file, added){
     el.remove(); toast('Importación automática rechazada · '+file, 4000);
   };
 }
-setTimeout(()=>{ try{ _gicAutoScan(); }catch(_){} }, 8000);
+setTimeout(()=>{ try{ _gicStatus(); _gicAutoScan(); }catch(_){} }, 8000);
 setInterval(()=>{ try{ _gicAutoScan(); }catch(_){} }, 5*60*1000);
 async function importTrafficRows(rows,opts){opts=opts||{};const _say=opts.auto?(()=>{}):toast;if(!rows.length){_say('Archivo vacío');return}const header=rows[0].map(s=>String(s).trim().toUpperCase());const idx=name=>header.findIndex(h=>h===name||h.startsWith(name));const iFecha=idx('FECHA'),iNombre=idx('NOMBRE'),iAp1=idx('APELLIDO1'),iAp2=idx('APELLIDO2'),iTipo=idx('TIPO'),iGrupo=idx('GRUPO'),iImporte=idx('IMPORTE');
   // Detecta columna DNI/NIE/Documento (para búsqueda por DNI en el buscador del panel Tráfico).
@@ -6144,7 +6163,7 @@ function renderSummary(list){const t=computeTotals(list);const sa=saldoAnterior(
   const cajonCambio=resCambioAtEndOfDate(currentDate);
   const resCambio=cajonCambio;
   const _resDiff = currentDate >= _todayIso() ? _resDescuadre() : 0;
-  const _resWarnHTML = Math.abs(_resDiff) >= 0.01 ? `<div class="row wide" data-testid="reserva-descuadre" style="grid-column:span 2;background:rgba(245,158,11,.12);border:1px solid #f59e0b;border-radius:6px;padding:8px 10px;cursor:pointer" onclick="openResDescuadre()" title="Pulsa para revisarlo"><span style="color:#fbbf24;font-size:12px;line-height:1.4">⚠ La Reserva de cambio ha cambiado <b>${_resDiff>0?'+':''}${fmt(_resDiff)}</b> sin ningún movimiento registrado. <u>Revisar</u></span></div>` : '';
+  const _resWarnHTML = Math.abs(_resDiff) >= 0.01 ? `<div class="row wide" data-testid="reserva-descuadre" style="grid-column:span 2;background:rgba(245,158,11,.12);border:1px solid #f59e0b;border-radius:6px;padding:8px 10px;cursor:pointer" onclick="openResDescuadre()" title="Pulsa para revisarlo"><span style="color:#fbbf24;font-size:12px;line-height:1.4">⚠ El cajón de cambio marca <b>${fmt(reservaCambio())}</b> pero según lo apuntado debería tener <b>${fmt(reservaCambio()-_resDiff)}</b> (diferencia ${_resDiff>0?'+':''}${fmt(_resDiff)}). <u>Revisar</u></span></div>` : '';
   const cajaC=(efShown-delta_C)+saCC.caja+resCambio+(t.internalCaja||0);
   // 🔵 CUENTA BANCO = tarjeta declarada (trShown) + Bizum + Transf + saldo ant. + transferencias internas
   // Nota: trShown ya es df cuando el usuario lo ha declarado, y autoT_C si no.
@@ -12103,26 +12122,37 @@ function _snapshotIntegrityCheck(){
 try{ _snapshotIntegrityCheck(); }catch(_){}
 
 function openResDescuadre(){
-  const now = reservaCambio(), chain = _resChainEnd(_todayIso(), true), diff = Math.round((now-chain)*100)/100;
+  const T=_todayIso(), now=reservaCambio(), chain=_resChainEnd(T,true), diff=Math.round((now-chain)*100)/100;
   if(Math.abs(diff) < 0.01){ toast('✓ La Reserva de cambio cuadra'); return; }
+  // Desglose de lo apuntado: lo que había al empezar el día + entradas − salidas de hoy
+  const inicio=_resChainEnd(T,false); let ent=0, sal=0;
+  (loadState().byDate[T]||[]).forEach(e=>{ if(e.kind!=='DH'||!e._internal) return; const a=+e.importe||0;
+    if(e._transferDir==='caja_to_reserva'||e._transferDir==='banco_to_reserva') ent+=a; else if(e._transferDir==='reserva_to_caja') sal+=a; });
+  const adjHoy=Math.round((chain-inicio-ent+sal)*100)/100;
+  const absd=fmt(Math.abs(diff));
   const back=document.createElement('div'); back.className='modal-back';
-  back.innerHTML=`<div class="modal" data-testid="reserva-descuadre-modal" style="max-width:560px">
-    <h3 style="margin:0 0 10px;color:#fbbf24;font-family:Georgia,serif">⚠ Reserva de cambio sin cuadrar</h3>
-    <p style="color:#cbd5e1;font-size:13px;line-height:1.55;margin:0 0 12px">Según los movimientos registrados, en la reserva (cajón de cambio) debería haber <b style="color:#7ee3aa">${fmt(chain)}</b>, pero ahora tiene <b style="color:#fbbf24">${fmt(now)}</b>. Hay una diferencia de <b>${diff>0?'+':''}${fmt(diff)}</b> que se cambió sin registrar ningún movimiento (por ejemplo, con ✏️ Modificar o desde otro ordenador).</p>
-    <p style="color:#94a3b8;font-size:12.5px;margin:0 0 14px">¿Qué pasó con esa diferencia?</p>
+  back.innerHTML=`<div class="modal" data-testid="reserva-descuadre-modal" style="max-width:580px">
+    <h3 style="margin:0 0 10px;color:#fbbf24;font-family:Georgia,serif">⚠ El cajón de cambio no cuadra</h3>
+    <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7;color:#cbd5e1;margin-bottom:12px">
+      Al empezar el día: <b>${fmt(inicio)}</b><br>
+      ${ent?`+ Entradas al cajón hoy: <b style="color:#7ee3aa">${fmt(ent)}</b><br>`:''}${sal?`− Salidas del cajón hoy: <b style="color:#fca5a5">${fmt(sal)}</b><br>`:''}${Math.abs(adjHoy)>=0.01?`± Ajustes de hoy: <b>${fmt(adjHoy)}</b><br>`:''}
+      = <b>Según lo apuntado debería haber ${fmt(chain)}</b><br>
+      <span style="color:#fbbf24">Pero el cajón de cambio marca <b>${fmt(now)}</b> (diferencia ${diff>0?'+':''}${fmt(diff)})</span>
+    </div>
+    <p style="color:#94a3b8;font-size:12.5px;margin:0 0 12px">Esto pasa cuando el cajón se cambia desde otro ordenador o con una versión antigua. Cuenta el dinero del cajón de cambio y elige lo que hay de verdad:</p>
     <div style="display:flex;flex-direction:column;gap:8px">
-      <button class="btn" data-testid="reserva-from-caja" id="rdMove" style="background:#166534;border-color:#166534;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">💵 ${diff>0?`Los ${fmt(diff)} los pasé de la caja al cajón de cambio`:`Los ${fmt(-diff)} los pasé del cajón de cambio a la caja`}<br><span style="font-weight:400;font-size:11.5px;opacity:.85">Es el mismo efectivo: el total de efectivo no cambia (recomendado)</span></button>
-      <button class="btn" data-testid="reserva-keep-now" id="rdKeep" style="background:#334155;border-color:#475569;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">➕ ${diff>0?'Es dinero que entró de fuera (no salió de la caja)':'Es dinero que salió fuera (no fue a la caja)'}<br><span style="font-weight:400;font-size:11.5px;opacity:.85">El total de efectivo ${diff>0?'sube':'baja'} ${fmt(Math.abs(diff))}</span></button>
-      <button class="btn" data-testid="reserva-set-chain" id="rdFix" style="background:#1e3a8a;border-color:#1e3a8a;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">↺ Me equivoqué: en el cajón hay ${fmt(chain)}<br><span style="font-weight:400;font-size:11.5px;opacity:.85">La reserva vuelve a ${fmt(chain)}</span></button>
+      <button class="btn" data-testid="reserva-set-chain" id="rdFix" style="background:#166534;border-color:#166534;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">✓ En el cajón hay ${fmt(chain)} · lo apuntado está bien<br><span style="font-weight:400;font-size:11.5px;opacity:.85">El cajón se pone a ${fmt(chain)} · no se apunta nada más</span></button>
+      <button class="btn" data-testid="reserva-from-caja" id="rdMove" style="background:#334155;border-color:#475569;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">💵 En el cajón hay ${fmt(now)} · los ${absd} ${diff<0?'volvieron a la caja':'salieron de la caja'}<br><span style="font-weight:400;font-size:11.5px;opacity:.85">Se apunta el traspaso ${diff<0?'cajón → caja':'caja → cajón'} · el total de efectivo no cambia</span></button>
+      <button class="btn" data-testid="reserva-keep-now" id="rdKeep" style="background:#334155;border-color:#475569;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">➕ En el cajón hay ${fmt(now)} · los ${absd} ${diff<0?'salieron fuera (no están en la caja)':'entraron de fuera (no salieron de la caja)'}<br><span style="font-weight:400;font-size:11.5px;opacity:.85">El total de efectivo ${diff>0?'sube':'baja'} ${absd}</span></button>
       <button class="btn" id="rdCancel" style="padding:10px 14px">Lo reviso más tarde</button>
     </div></div>`;
   document.body.appendChild(back);
   const done=(msg)=>{ back.remove(); try{ render(); }catch(_){} toast(msg, 4500); };
   back.addEventListener('click',e=>{ if(e.target===back) back.remove(); });
   back.querySelector('#rdCancel').onclick=()=>back.remove();
-  back.querySelector('#rdMove').onclick=()=>{ _resMoveEntry(diff); done('✓ Traspaso entre caja y cajón de cambio registrado'); };
-  back.querySelector('#rdKeep').onclick=()=>{ _addResAdj(diff, 'Recuento del cajón'); done('✓ Ajuste de la reserva registrado'); };
-  back.querySelector('#rdFix').onclick=()=>{ const d=loadCambio(); Object.keys(d).forEach(k=>{ if(k!=='_v') delete d[k]; }); if(chain>0) d._bulk=chain; saveCambio(d); done('✓ Reserva corregida a '+fmt(chain)); };
+  back.querySelector('#rdMove').onclick=()=>{ _resMoveEntry(diff); done('✓ Traspaso entre caja y cajón de cambio apuntado'); };
+  back.querySelector('#rdKeep').onclick=()=>{ _addResAdj(diff, 'Recuento del cajón'); done('✓ Diferencia del cajón apuntada'); };
+  back.querySelector('#rdFix').onclick=()=>{ const d=loadCambio(); Object.keys(d).forEach(k=>{ if(k!=='_v') delete d[k]; }); if(chain>0) d._bulk=chain; saveCambio(d); done('✓ Cajón de cambio puesto a '+fmt(chain)); };
 }
 function openCambio(){
   const back=document.createElement('div');back.className='modal-back';
@@ -17692,7 +17722,7 @@ try{setInterval(function(){try{window.updateTrialBadge()}catch(e){}}, 60000)}cat
 // Mostra la versió del programa a la cantonada superior dreta (des d'Electron via preload)
 (function initVersion(){
   try{
-    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.4.5';
+    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.4.6';
     var isElectron = !!(window.appInfo && window.appInfo.isDesktop);
     var HTML_BUILD = '11.12'; // fecha de publicación de este v2.html (dd.mm) para diagnóstico
     var el = document.getElementById('appVersion');
@@ -17710,6 +17740,10 @@ const LAST_SEEN_VERSION_KEY = 'caja.last_seen_version';
 // IMPORTANT: L'ordre importa. La primera entrada ha de ser la MÉS RECENT.
 // Cada versió té: { version, date (dd/mm/aaaa), highlights (array de strings HTML curts) }
 const CHANGELOG = [
+  { version:'2.4.6', date:'17/12/2026', highlights:[
+    '📥 <b>Auto GIC siempre a la vista</b>: junto a «Importar CSV / Excel» verás la carpeta que vigila el programa y el botón <b>Buscar ahora</b>. Si el archivo del día ya estaba importado, te avisa de que no hay clientes nuevos.',
+    '💰 <b>Aviso del cajón de cambio más claro</b>: muestra lo que había al empezar el día, las entradas y salidas apuntadas y lo que marca el cajón, para que elijas en un clic lo que hay de verdad.',
+  ]},
   { version:'2.4.5', date:'17/12/2026', highlights:[
     '💵 <b>Cajón de cambio y caja, el mismo efectivo</b>: al usar ✏️ Modificar en la Reserva de cambio, la diferencia se pasa de la caja al cajón (o al revés). El total de efectivo no cambia, igual que cuando cambias billetes por monedas.',
     '📥 <b>Importación automática del CSV de GIC</b>: guarda el archivo de GIC con la fecha del día como nombre (por ejemplo <b>17-12-2026</b>) en la misma carpeta de siempre. El programa lo detecta al abrirse y cada 5 minutos, y lo importa solo en ese día. Si vuelves a guardar el archivo con más clientes, añade solo los nuevos. Si pulsas <b>Rechazar</b>, quita lo importado y ese archivo ya no se importa solo. Borrar el archivo de la carpeta no quita nada del programa.',
