@@ -5732,6 +5732,7 @@ async function _gicAutoScan(){
       const res=await window.appInfo.findGicFile(dir, label);
       if(!res || !res.ok) continue;
       if(rec.mtime===res.mtime && rec.size===res.size) continue;   // sin cambios desde la última vez
+      if(Date.now() - (+res.mtime||0) < 20000) continue;            // GIC aún lo está guardando: se lee en la próxima pasada
       const rows=_gicDecodeRows(res.name, res.b64);
       let out=null;
       if(rows && rows.length) out=await importTrafficRows(rows,{auto:true, onlyDate:iso, knownSigs:new Set(rec.sigs||[])});

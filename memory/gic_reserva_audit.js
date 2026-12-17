@@ -31,7 +31,7 @@ async () => {
   ok(JSON.stringify(labels)===JSON.stringify(exp),'busca solo hoy y los 2 días anteriores: '+labels.join(', '));
   // 3 · import básico + filtra filas de otras fechas
   reset();
-  files[lblOf(D0)]={mtime:1,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','24,58','Efectivo')+row(D0,'JUAN','PEREZ','2J','Expedición','Conducir','51,00','0','Tarjeta')+row(D3,'OTRO','DIA','3K','Renovación','Conducir','66,50','0','Efectivo')+row(D1,'AYER','X','4L','Renovación','Conducir','66,50','0','Efectivo')};
+  files[lblOf(D0)]={mtime:1000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','24,58','Efectivo')+row(D0,'JUAN','PEREZ','2J','Expedición','Conducir','51,00','0','Tarjeta')+row(D3,'OTRO','DIA','3K','Renovación','Conducir','66,50','0','Efectivo')+row(D1,'AYER','X','4L','Renovación','Conducir','66,50','0','Efectivo')};
   await _gicAutoScan();
   ok(traf(T).length===2,'importa las 2 filas del día: '+traf(T).length);
   ok(Object.keys(state.byDate).filter(k=>(state.byDate[k]||[]).length&&k!==T).length===0,'no mete filas de otras fechas');
@@ -43,39 +43,43 @@ async () => {
   // 4 · mismo archivo sin cambios → no relee ni duplica
   calls.length=0; await _gicAutoScan(); ok(traf(T).length===2,'segunda pasada sin duplicar');
   // 5 · archivo actualizado (mtime) con 1 cliente nuevo → solo añade ese
-  files[lblOf(D0)].csv+=row(D0,'MARIA','SOLER','5M','Renovación','Marina','45,00','10','Efectivo'); files[lblOf(D0)].mtime=2;
+  files[lblOf(D0)].csv+=row(D0,'MARIA','SOLER','5M','Renovación','Marina','45,00','10','Efectivo'); files[lblOf(D0)].mtime=2000;
   await _gicAutoScan(); ok(traf(T).length===3 && traf(T).filter(e=>/ANA/.test(e.nombre)).length===1,'actualizado: añade solo el nuevo (3) sin duplicar a ANA');
   // 6 · borro una entrada a mano → no vuelve
   state.byDate[T]=state.byDate[T].filter(e=>!/JUAN/.test(e.nombre)); saveState();
-  files[lblOf(D0)].mtime=3; await _gicAutoScan(); ok(!traf(T).some(e=>/JUAN/.test(e.nombre)),'entrada borrada a mano no vuelve a entrar');
+  files[lblOf(D0)].mtime=3000; await _gicAutoScan(); ok(!traf(T).some(e=>/JUAN/.test(e.nombre)),'entrada borrada a mano no vuelve a entrar');
   // 7 · borrar el archivo de la carpeta → no quita nada
   delete files[lblOf(D0)]; await _gicAutoScan(); ok(traf(T).length===2,'borrar el archivo no quita entradas');
   // 8 · Rechazar: solo quita lo automático, no lo manual ni gastos
   reset();
   state.byDate[T]=[{id:'man1',kind:'TRAF',tipo:'Renovación',grupo:'Conducir',nombre:'MANUAL PEPE',importe:66.5,tasa:0,fp:'E',fpTasa:'E'},{id:'g1',kind:'DH',tipo:'DEBE',nombre:'Gasto: luz',importe:30,fp:'E'}]; saveState();
-  files[lblOf(D0)]={mtime:1,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
+  files[lblOf(D0)]={mtime:1000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
   await _gicAutoScan(); ok((state.byDate[T]||[]).length===3,'auto añade 1 junto a lo manual');
   document.querySelector('[data-testid=gic-auto-reject]').click();
   ok((state.byDate[T]||[]).length===2 && state.byDate[T].some(e=>e.id==='man1') && state.byDate[T].some(e=>e.id==='g1'),'Rechazar deja lo manual y los gastos');
-  files[lblOf(D0)].mtime=5; files[lblOf(D0)].csv+=row(D0,'NUEVO','X','9Z','Renovación','Conducir','66,50','0','Efectivo');
+  files[lblOf(D0)].mtime=5000; files[lblOf(D0)].csv+=row(D0,'NUEVO','X','9Z','Renovación','Conducir','66,50','0','Efectivo');
   await _gicAutoScan(); ok((state.byDate[T]||[]).length===2,'archivo rechazado no se vuelve a importar aunque cambie');
   // 9 · ya importado a mano el mismo CSV → no duplica
   reset();
   const csvM=H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')+row(D0,'LUIS','MAS','6N','Renovación','Conducir','66,50','0','Tarjeta');
   await importTrafficRows(parseCSV(csvM)); const manualCount=traf(T).length;
-  files[lblOf(D0)]={mtime:1,csv:csvM}; await _gicAutoScan();
+  files[lblOf(D0)]={mtime:1000,csv:csvM}; await _gicAutoScan();
   ok(manualCount===2 && traf(T).length===2,'si ya se importó a mano, el automático no duplica');
   // 10 · acentos en Windows-1252
-  reset(); files[lblOf(D0)]={mtime:1,latin:true,csv:H+row(D0,'MARÍA','NÚÑEZ','7P','Renovación','Conducir','66,50','0','Efectivo')};
+  reset(); files[lblOf(D0)]={mtime:1000,latin:true,csv:H+row(D0,'MARÍA','NÚÑEZ','7P','Renovación','Conducir','66,50','0','Efectivo')};
   await _gicAutoScan(); ok(traf(T).length===1 && traf(T)[0].nombre==='MARÍA NÚÑEZ','acentos (ANSI) correctos: '+(traf(T)[0]||{}).nombre);
   // 11 · archivo vacío / cabeceras raras → nada, sin errores
-  reset(); files[lblOf(D0)]={mtime:1,csv:'hola;adios\n1;2\n'}; await _gicAutoScan();
+  reset(); files[lblOf(D0)]={mtime:1000,csv:'hola;adios\n1;2\n'}; await _gicAutoScan();
   ok(Object.values(state.byDate).every(a=>!a.length) && !document.querySelector('[data-testid=gic-auto-notice]'),'archivo raro: no importa nada ni avisa');
   // 12 · archivo del día anterior (programa cerrado) → va a ese día
-  reset(); files[lblOf(D1)]={mtime:1,csv:H+row(D1,'AYER','BIEN','8Q','Renovación','Conducir','66,50','0','Efectivo')};
+  reset(); files[lblOf(D1)]={mtime:1000,csv:H+row(D1,'AYER','BIEN','8Q','Renovación','Conducir','66,50','0','Efectivo')};
   await _gicAutoScan(); ok(traf(Y).length===1 && traf(T).length===0,'archivo de ayer va al día de ayer');
+  // 12b · archivo que GIC aún está guardando (modificado hace segundos) → espera a la siguiente pasada
+  reset(); files[lblOf(D0)]={mtime:Date.now(),csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,5','0','Efectivo')};
+  await _gicAutoScan(); const _wait=traf(T).length; files[lblOf(D0)].mtime=Date.now()-60000; await _gicAutoScan();
+  ok(_wait===0 && traf(T).length===1,'archivo recién guardado: espera y luego lo importa una sola vez');
   // 13 · Empresa 2 abierta → no importa
-  reset(); files[lblOf(D0)]={mtime:1,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
+  reset(); files[lblOf(D0)]={mtime:1000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
   const prevC=currentCompany; currentCompany='cempla'; calls.length=0; await _gicAutoScan(); currentCompany=prevC;
   ok(calls.length===0,'con la Empresa 2 abierta no importa nada');
   ok((window.BACKUP_EXCLUDE_KEYS||[]).includes('caja.gic.dir'),'la carpeta (propia de cada PC) no viaja a otros PCs');
