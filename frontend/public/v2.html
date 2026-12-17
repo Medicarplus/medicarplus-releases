@@ -11769,6 +11769,19 @@ function _addResAdj(delta, note){
   localStorage.setItem(_resAdjKey(), JSON.stringify(a));
   return id;
 }
+// 💵 Cajón de cambio ↔ Caja: es el MISMO efectivo. Registra el paso de dinero con fecha de hoy
+//   (diff>0: de la caja al cajón · diff<0: del cajón a la caja). El total de efectivo no cambia.
+function _resMoveEntry(diff){
+  diff = Math.round((+diff||0)*100)/100;
+  if(Math.abs(diff) < 0.005) return null;
+  const iso = _todayIso(), id = uid();
+  entriesOf(iso).push({ id, kind:'DH', tipo: diff>0?'DEBE':'HABER', grupo:'-',
+    nombre: diff>0 ? 'Traspaso Caja → Reserva de cambio' : 'Traspaso Reserva de cambio → Caja',
+    importe: Math.abs(diff), descuento:0, tasa:0, fp:'E', retorno:false,
+    _internal:true, _transferDir: diff>0?'caja_to_reserva':'reserva_to_caja', _reservaSynced:true });
+  saveState();
+  return {id, date: iso};
+}
 function _removeResAdj(id){ if(!id) return; localStorage.setItem(_resAdjKey(), JSON.stringify(_loadResAdj().filter(x=>x && x.id!==id))); }
 // Reserva según su historial (saldo inicial + traspasos con fecha + ajustes) al final de `date`
 function _resChainEnd(date, inclusive){
@@ -12025,16 +12038,18 @@ function openResDescuadre(){
   back.innerHTML=`<div class="modal" data-testid="reserva-descuadre-modal" style="max-width:560px">
     <h3 style="margin:0 0 10px;color:#fbbf24;font-family:Georgia,serif">⚠ Reserva de cambio sin cuadrar</h3>
     <p style="color:#cbd5e1;font-size:13px;line-height:1.55;margin:0 0 12px">Según los movimientos registrados, en la reserva (cajón de cambio) debería haber <b style="color:#7ee3aa">${fmt(chain)}</b>, pero ahora tiene <b style="color:#fbbf24">${fmt(now)}</b>. Hay una diferencia de <b>${diff>0?'+':''}${fmt(diff)}</b> que se cambió sin registrar ningún movimiento (por ejemplo, con ✏️ Modificar o desde otro ordenador).</p>
-    <p style="color:#94a3b8;font-size:12.5px;margin:0 0 14px">Cuenta el dinero del cajón de cambio y elige:</p>
+    <p style="color:#94a3b8;font-size:12.5px;margin:0 0 14px">¿Qué pasó con esa diferencia?</p>
     <div style="display:flex;flex-direction:column;gap:8px">
-      <button class="btn" data-testid="reserva-keep-now" id="rdKeep" style="background:#166534;border-color:#166534;color:#fff;font-weight:700;text-align:left;padding:11px 14px">✓ En el cajón hay ${fmt(now)} · registrar el ajuste de ${diff>0?'+':''}${fmt(diff)} hoy</button>
-      <button class="btn" data-testid="reserva-set-chain" id="rdFix" style="background:#1e3a8a;border-color:#1e3a8a;color:#fff;font-weight:700;text-align:left;padding:11px 14px">↺ En el cajón hay ${fmt(chain)} · corregir la reserva a ${fmt(chain)}</button>
+      <button class="btn" data-testid="reserva-from-caja" id="rdMove" style="background:#166534;border-color:#166534;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">💵 ${diff>0?`Los ${fmt(diff)} los pasé de la caja al cajón de cambio`:`Los ${fmt(-diff)} los pasé del cajón de cambio a la caja`}<br><span style="font-weight:400;font-size:11.5px;opacity:.85">Es el mismo efectivo: el total de efectivo no cambia (recomendado)</span></button>
+      <button class="btn" data-testid="reserva-keep-now" id="rdKeep" style="background:#334155;border-color:#475569;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">➕ ${diff>0?'Es dinero que entró de fuera (no salió de la caja)':'Es dinero que salió fuera (no fue a la caja)'}<br><span style="font-weight:400;font-size:11.5px;opacity:.85">El total de efectivo ${diff>0?'sube':'baja'} ${fmt(Math.abs(diff))}</span></button>
+      <button class="btn" data-testid="reserva-set-chain" id="rdFix" style="background:#1e3a8a;border-color:#1e3a8a;color:#fff;font-weight:700;text-align:left;padding:11px 14px;line-height:1.4">↺ Me equivoqué: en el cajón hay ${fmt(chain)}<br><span style="font-weight:400;font-size:11.5px;opacity:.85">La reserva vuelve a ${fmt(chain)}</span></button>
       <button class="btn" id="rdCancel" style="padding:10px 14px">Lo reviso más tarde</button>
     </div></div>`;
   document.body.appendChild(back);
   const done=(msg)=>{ back.remove(); try{ render(); }catch(_){} toast(msg, 4500); };
   back.addEventListener('click',e=>{ if(e.target===back) back.remove(); });
   back.querySelector('#rdCancel').onclick=()=>back.remove();
+  back.querySelector('#rdMove').onclick=()=>{ _resMoveEntry(diff); done('✓ Traspaso entre caja y cajón de cambio registrado'); };
   back.querySelector('#rdKeep').onclick=()=>{ _addResAdj(diff, 'Recuento del cajón'); done('✓ Ajuste de la reserva registrado'); };
   back.querySelector('#rdFix').onclick=()=>{ const d=loadCambio(); Object.keys(d).forEach(k=>{ if(k!=='_v') delete d[k]; }); if(chain>0) d._bulk=chain; saveCambio(d); done('✓ Reserva corregida a '+fmt(chain)); };
 }
@@ -12104,11 +12119,9 @@ function openCambio(){
     mb.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100100;display:flex;align-items:center;justify-content:center;padding:20px';
     mb.innerHTML = `
       <div style="background:#111827;border:2px solid #854d0e;border-radius:12px;padding:22px;max-width:460px;width:100%;font-family:Arial,Helvetica,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.5)">
-        <h3 style="margin:0 0 10px;color:#fbbf24;font-family:Georgia,serif;font-size:17px">✏️ Modificar reserva (sin asiento)</h3>
-        <p style="color:#94a3b8;font-size:11px;margin:0 0 12px;line-height:1.4">
-          ⚠ Esta edición <b style="color:#fbbf24">NO crea asiento</b> ni traspaso.
-          El otro ordenador no verá de dónde salió/entró el dinero.<br>
-          Si quieres que quede trazado, cancela y usa <b style="color:#22c55e">➕ Añadir</b> o <b style="color:#f97316">💵 Sacar</b>.
+        <h3 style="margin:0 0 10px;color:#fbbf24;font-family:Georgia,serif;font-size:17px">✏️ Modificar reserva</h3>
+        <p style="color:#94a3b8;font-size:12px;margin:0 0 12px;line-height:1.45">
+          Escribe lo que hay ahora en el cajón de cambio. La diferencia se pasa <b style="color:#e2e8f0">de la caja al cajón</b> (o del cajón a la caja): es el mismo efectivo, así que <b style="color:#22c55e">el total de efectivo no cambia</b>.
         </p>
         <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px;margin-bottom:12px">
           <div style="color:#64748b;font-size:10px;letter-spacing:.5px;font-weight:700">TOTAL ACTUAL</div>
@@ -12138,7 +12151,8 @@ function openCambio(){
       try{
         const HK='caja.cambio.history.v1';
         let hist=[]; try{ hist=JSON.parse(localStorage.getItem(HK)||'[]'); }catch(_){ hist=[]; }
-        hist.push({ at: Date.now(), mode: 'modify', amount: nuevo, prev: current, snapshot: JSON.stringify(data), adjId: _addResAdj(nuevo - current, 'Modificar reserva') });
+        const _mv = _resMoveEntry(nuevo - current);
+        hist.push({ at: Date.now(), mode: 'modify', amount: nuevo, prev: current, snapshot: JSON.stringify(data), entryId: _mv&&_mv.id, entryDate: _mv&&_mv.date });
         while(hist.length>20) hist.shift();
         localStorage.setItem(HK, JSON.stringify(hist));
       }catch(_){}
@@ -17626,7 +17640,8 @@ const LAST_SEEN_VERSION_KEY = 'caja.last_seen_version';
 // Cada versió té: { version, date (dd/mm/aaaa), highlights (array de strings HTML curts) }
 const CHANGELOG = [
   { version:'2.4.5', date:'17/12/2026', highlights:[
-    '💰 <b>Aviso de Reserva de cambio sin cuadrar</b>: si el dinero del cajón de cambio se modifica sin registrar ningún movimiento (por ejemplo, con ✏️ Modificar o desde otro ordenador), el Cierre del día muestra un aviso con la diferencia. Al pulsarlo, cuentas el cajón y eliges: <b>registrar el ajuste</b> o <b>corregir la reserva</b>. Así el total de Caja física siempre coincide con lo que tienes.',
+    '💵 <b>Cajón de cambio y caja, el mismo efectivo</b>: al usar ✏️ Modificar en la Reserva de cambio, la diferencia se pasa de la caja al cajón (o al revés). El total de efectivo no cambia, igual que cuando cambias billetes por monedas.',
+    '⚠ <b>Aviso si el cajón de cambio no cuadra</b>: si la Reserva de cambio se ha modificado sin registrar ningún movimiento, el Cierre del día te avisa. Con un clic indicas qué pasó y todo vuelve a cuadrar.',
   ]},
   { version:'2.4.4', date:'11/12/2026', highlights:[
     '↩ <b>Nuevo botón «Devolución»</b> en Ingresos / Gastos: busca al cliente, indica cuánto le devuelves y, si quieres, marca <b>«Devolver también la tasa DGT»</b> (entera o una parte). La ficha original se corrige sola y el día de hoy queda registrado.',
