@@ -106,3 +106,4 @@ Full-stack POS and management application for medical driver-license centers.
   12) Versión final publicada como v2.4.3 (package.json + CHANGELOG).
   13) Empresa 2: oculto chip «Devolución tasa DGT»; solo el rojo «↩ Devolución» (importe/sin cliente).
   14) Versión v2.4.4 (incluye chip E2 solo Devolución).
+  15) v2.4.5: Reserva de cambio · ajustes sin asiento registrados (caja.reserva.ajustes.v1 / cempla), cadena histórica _resChainEnd incluye ajustes, aviso 'reserva-descuadre' + modal openResDescuadre (registrar ajuste / corregir). Caso real cliente: 5932,64 → 5809,19 explicado (+231 reserva sin asiento).
