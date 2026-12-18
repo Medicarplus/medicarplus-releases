@@ -1363,7 +1363,7 @@
           <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;cursor:pointer;margin-left:8px;padding:4px 10px;background:#0e1117;border:1px solid #2a3040;border-radius:8px"><input type="checkbox" id="chkCountZero" style="cursor:pointer;accent-color:#3ddc97" /> Contar 0€ <span class="tt" data-tt="Desactivado (por defecto): las entradas con importe 0€ NO se cuentan como 'Entradas Tráfico'. Activado: SÍ se cuentan (útil si quieres registrar visitas gratuitas). Sincronizado con el Libro de Registro.">?</span></label>
           <span id="filterInfo" style="color:#7ee3aa;font-size:11px;margin-left:auto"></span>
         </div>
-        <div style="max-height:62vh;overflow:auto">
+        <div id="entriesScroll" data-testid="entries-scroll" style="max-height:62vh;overflow:auto">
           <table id="tbl"><thead><tr><th>#</th><th data-i18n="type">Tipo</th><th data-i18n="group">Grupo</th><th data-i18n="name_concept">Nombre / Concepto</th><th class="num" data-i18n="amount_short">Importe</th><th class="num" data-i18n="disc">Dto</th><th class="num" data-i18n="fee_short">Tasa</th><th>FP</th><th data-i18n="fp_fee">FP Tasa</th><th class="num act" data-i18n="actions">Acciones</th></tr></thead><tbody id="tbody"></tbody></table>
           <div class="empty" id="empty" data-i18n="empty_entries">No hay entradas. Importa CSV/Excel o añade manualmente arriba.</div>
         </div>
@@ -5780,7 +5780,8 @@ async function _gicAutoScan(manual){
       const rec=map[iso]||{};
       found++; latest=res.name;
       if(rec.rejected){ rejected++; break; }
-      if(rec.mtime===res.mtime && rec.size===res.size){ if(manual) toast(`📥 ${res.name} ya revisado · sin cambios desde la última vez`, 5000); break; }
+      if(rec.mtime===res.mtime && rec.size===res.size) break;
+      if(back>0 && rec.mtime) break;      // archivo de un día anterior ya importado una vez: solo se sigue actualizando el de HOY
       if(Date.now() - (+res.mtime||0) < 20000){ waiting++; break; }            // GIC aún lo está guardando: se lee en la próxima pasada
       await _gicApply(iso, res, _gicDecodeRows(res.name, res.b64), manual);
       break;
@@ -5808,6 +5809,95 @@ async function _gicApply(iso, res, rows, say){
   else if(say) toast(`📥 ${res.name} revisado · ${rows&&rows.length?'no hay clientes nuevos (los cambios de precio se hacen a mano)':'no se han podido leer clientes del archivo'}`, 6500);
   return out;
 }
+// 🔍 «Buscar ahora»: busca el archivo del DÍA ABIERTO en pantalla, completa lo que falte (sin duplicar)
+//    y si hay cambios de precio / forma de pago pregunta: Aceptar · Rechazar · Ver.
+let _gicManualBusy=false;
+async function _gicManualSearch(){
+  if(_gicManualBusy) return;
+  if(!(window.appInfo && typeof window.appInfo.findGicFile==='function')) return;
+  if(currentCompany!=='trafic'){ toast('El Auto GIC es solo para Empresa 1'); return; }
+  const dir=localStorage.getItem('caja.gic.dir'); if(!dir){ toast('📥 Importa una vez a mano para elegir la carpeta'); return; }
+  const iso=currentDate; const [Y,M,D]=String(iso).split('-'); const label=`${D}-${M}-${Y}`;
+  _gicManualBusy=true;
+  try{
+    const res=await window.appInfo.findGicFile(dir, label);
+    if(!res || !res.ok){ toast(`📥 No hay ningún archivo «${label}» en la carpeta ${dir}`, 6500); return; }
+    if(Date.now()-(+res.mtime||0) < 20000){ toast(`📥 ${res.name} se acaba de guardar · vuelve a pulsar en unos segundos`, 6000); return; }
+    const rows=_gicDecodeRows(res.name, res.b64);
+    if(!rows || !rows.length){ toast(`📥 ${res.name}: no se han podido leer clientes del archivo`, 6000); return; }
+    const dry=await importTrafficRows(rows,{force:true, dry:true, onlyDate:iso});
+    if(!dry){ return; }
+    if(!dry.added && !dry.updated){ _gicRemember(iso,res,null); toast(`📥 ${res.name} · todo coincide con el programa, no falta nada`, 6000); return; }
+    if(!dry.updated){ const o=await importTrafficRows(rows,{force:true, onlyDate:iso}); _gicRemember(iso,res,o); _gicManualDone(iso,res,o); return; }
+    _gicAsk(iso,res,rows,dry);
+  }catch(err){ console.warn('[gic-manual]',err); toast('⚠ No se ha podido leer el archivo: '+(err&&err.message||err)); }
+  finally{ _gicManualBusy=false; }
+}
+function _gicRemember(iso,res,out){
+  const map=_gicLoad(); const rec=map[iso]||{};
+  const _cnt=a=>{const m=new Map();(a||[]).forEach(x=>m.set(x,(m.get(x)||0)+1));return m};
+  const _old=_cnt(rec.sigs), _new=_cnt(out&&out.sigs); const sigs=[];
+  new Set([..._old.keys(),..._new.keys()]).forEach(k=>{ const n=Math.max(_old.get(k)||0,_new.get(k)||0); for(let i=0;i<n;i++) sigs.push(k); });
+  map[iso]=Object.assign({}, rec, {file:res.name, mtime:res.mtime, size:res.size, sigs, exps:[...new Set([...(rec.exps||[]),...((out&&out.exps)||[])])], ids:[...(rec.ids||[]),...((out&&out.ids)||[])], at:Date.now()});
+  _gicSave(map);
+}
+function _gicManualDone(iso,res,o){
+  const d=iso.split('-').reverse().join('/');
+  const parts=[o.added?`${o.added} nueva(s) añadida(s)`:'', o.updated?`${o.updated} modificada(s)`:'', o.pending?`${o.pending} cambio(s) rechazado(s)`:''].filter(Boolean).join(' · ');
+  toast(`📥 ${res.name} · día ${d}: ${parts||'sin cambios'}`, 7000);
+}
+async function _gicDecide(iso,res,rows,accept){
+  if(currentCompany!=='trafic'){ toast('Cambia a Empresa 1 para decidir sobre el archivo'); return false; }
+  const o=await importTrafficRows(rows,{force:true, onlyDate:iso, applyMods:!!accept});
+  _gicRemember(iso,res,o); _gicManualDone(iso,res,o); return true;
+}
+function _gicAsk(iso,res,rows,dry){
+  document.querySelectorAll('[data-testid="gic-ask"]').forEach(x=>x.remove());
+  const dLabel=new Date(iso+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  const el=document.createElement('div'); el.setAttribute('data-testid','gic-ask');
+  el.style.cssText='position:fixed;right:20px;bottom:20px;z-index:2147483000;max-width:440px;background:#0f172a;border:2px solid #f5b301;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.6);color:#e2e8f0;font-size:13px;line-height:1.45';
+  el.innerHTML=`<div style="font-weight:800;color:#f5b301;margin-bottom:4px">⚠ El archivo tiene cambios</div>
+    <div><b>${escapeHtml(res.name)}</b> · día <b data-testid="gic-ask-day" style="color:#f5b301">${escapeHtml(dLabel)}</b></div>
+    <div style="margin-top:4px">${dry.updated} ficha(s) con precio / datos distintos al programa${dry.added?` · ${dry.added} nueva(s) que faltan`:''}.</div>
+    <div style="font-size:11.5px;color:#94a3b8;margin-top:4px">Aceptar = se ponen los datos del archivo · Rechazar = no se modifica ninguna ficha${dry.added?' (las nuevas sí se añaden)':''}.</div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn" data-testid="gic-ask-accept" style="flex:1;background:#166534;border-color:#166534;color:#fff;font-weight:700">Aceptar</button>
+      <button class="btn" data-testid="gic-ask-view" style="flex:1">👁 Ver</button>
+      <button class="btn" data-testid="gic-ask-reject" style="flex:1;background:#7f1d1d;border-color:#7f1d1d;color:#fff;font-weight:700">Rechazar</button>
+    </div>`;
+  document.body.appendChild(el);
+  const act=async accept=>{ if(await _gicDecide(iso,res,rows,accept)){ el.remove(); document.querySelectorAll('[data-testid="gic-diff-back"]').forEach(x=>x.remove()); } };
+  el.querySelector('[data-testid="gic-ask-accept"]').onclick=()=>act(true);
+  el.querySelector('[data-testid="gic-ask-reject"]').onclick=()=>act(false);
+  el.querySelector('[data-testid="gic-ask-view"]').onclick=()=>_gicDiffView(dLabel,res,dry,act);
+}
+function _gicDiffView(dLabel,res,dry,act){
+  document.querySelectorAll('[data-testid="gic-diff-back"]').forEach(x=>x.remove());
+  const d=dry.det||{upd:[],add:[]};
+  const LBL={importe:'Importe',tasa:'Tasa DGT',tipo:'Concepto',grupo:'Grupo',nombre:'Nombre',dni:'DNI',fp:'F. pago',fpTasa:'F. pago tasa'};
+  const FP={E:'Efectivo',T:'Tarjeta',B:'Bizum',X:'Transferencia'};
+  const v=(k,x)=>(k==='importe'||k==='tasa')?fmt(+x||0):(k==='fp'||k==='fpTasa')?escapeHtml(FP[x]||x||'—'):escapeHtml(String(x??'—'));
+  const exp=n=>n?`<span style="color:#94a3b8;font-size:11px"> · nº ${escapeHtml(n)}</span>`:'';
+  const td='padding:8px 10px;border-bottom:1px solid #1e293b;vertical-align:top;text-align:left';
+  const upd=d.upd.map((u,i)=>`<tr data-testid="gic-diff-upd-${i}" style="background:rgba(245,179,1,.10)"><td style="${td}"><span style="background:#92400e;color:#fde68a;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;white-space:nowrap">✏️ CAMBIA</span></td><td style="${td}"><b>${escapeHtml(u.nombre)}</b>${exp(u.numExp)}</td><td style="${td}">${u.diffs.map(([k,a,b])=>`${LBL[k]||k}: <s style="color:#fca5a5">${v(k,a)}</s> → <b style="color:#86efac">${v(k,b)}</b>`).join('<br>')}</td></tr>`).join('');
+  const add=d.add.map((x,i)=>`<tr data-testid="gic-diff-add-${i}" style="background:rgba(34,197,94,.08)"><td style="${td}"><span style="background:#166534;color:#bbf7d0;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;white-space:nowrap">➕ NUEVA</span></td><td style="${td}"><b>${escapeHtml(x.nombre)}</b>${exp(x.numExp)}</td><td style="${td}">${escapeHtml(x.tipo||'')} · ${escapeHtml(x.grupo||'-')} · ${fmt(+x.importe||0)}</td></tr>`).join('');
+  const back=document.createElement('div'); back.setAttribute('data-testid','gic-diff-back');
+  back.style.cssText='position:fixed;inset:0;z-index:2147483100;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:20px';
+  back.innerHTML=`<div data-testid="gic-diff-modal" style="background:#0f172a;border:2px solid #f5b301;border-radius:14px;max-width:880px;width:100%;max-height:86vh;display:flex;flex-direction:column;padding:18px 20px;color:#e2e8f0;box-shadow:0 20px 60px rgba(0,0,0,.6)">
+    <div style="font-size:18px;font-weight:800;color:#f5b301">⚠ Cambios del archivo ${escapeHtml(res.name)}</div>
+    <div style="font-size:12.5px;color:#94a3b8;margin:4px 0 12px">Día <b style="color:#f5b301">${escapeHtml(dLabel)}</b> · tachado = lo que hay ahora en el programa · verde = lo que dice el archivo.</div>
+    <div style="overflow:auto;flex:1;border:1px solid #1e293b;border-radius:8px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#1e293b"><th style="${td};width:110px"></th><th style="${td}">Cliente</th><th style="${td}">Qué cambia</th></tr></thead><tbody>${upd}${add}</tbody></table></div>
+    <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn" data-testid="gic-diff-close" style="background:#1e293b;border-color:#334155;color:#e2e8f0">Cerrar</button>
+      <button class="btn" data-testid="gic-diff-reject" style="background:#7f1d1d;border-color:#7f1d1d;color:#fff;font-weight:700">Rechazar cambios</button>
+      <button class="btn" data-testid="gic-diff-accept" style="background:#166534;border-color:#166534;color:#fff;font-weight:700">Aceptar cambios</button>
+    </div></div>`;
+  document.body.appendChild(back);
+  back.onclick=e=>{ if(e.target===back) back.remove(); };
+  back.querySelector('[data-testid="gic-diff-close"]').onclick=()=>back.remove();
+  back.querySelector('[data-testid="gic-diff-accept"]').onclick=()=>act(true);
+  back.querySelector('[data-testid="gic-diff-reject"]').onclick=()=>act(false);
+}
 function _gicStatus(){
   const el=document.getElementById('gicAutoStatus'); if(!el) return;
   const can=!!(window.appInfo && typeof window.appInfo.findGicFile==='function') && currentCompany==='trafic';
@@ -5816,7 +5906,8 @@ function _gicStatus(){
   const short=dir?dir.split(/[\\/]/).filter(Boolean).slice(-1)[0]:'';
   el.innerHTML=dir?`📥 Auto GIC: <b style="color:#e2e8f0">${escapeHtml(short)}</b> <button type="button" class="btn" data-testid="gic-scan-now" style="padding:3px 9px;font-size:11px">Buscar ahora</button>`:`📥 Auto GIC: importa una vez a mano para elegir la carpeta`;
   el.title=dir?('Coge el último archivo con fecha (DD-MM-AAAA) en: '+dir+' y añade solo clientes nuevos · al abrir y cada 5 minutos'):'La carpeta se recuerda la primera vez que importas un CSV a mano';
-  const b=el.querySelector('[data-testid=gic-scan-now]'); if(b) b.onclick=()=>_gicAutoScan(true);
+  const b=el.querySelector('[data-testid=gic-scan-now]'); if(b) b.onclick=()=>_gicManualSearch();
+  if(b) b.title='Busca en la carpeta el archivo del día que tienes abierto en pantalla y completa lo que falte (si hay cambios, te pregunta)';
 }
 function _gicNotice(iso, file, added){
   // Un aviso por día (si el lunes entran viernes y sábado, se ven los dos, uno encima del otro)
@@ -5925,6 +6016,28 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
   // Devoluciones ya hechas sobre una ficha rebajaron su importe/tasa → se suman para reconocerla como la misma
   const _refSum=(x,imp)=>(x._refunds||[]).reduce((t,r)=>t+(((r.kind==='importe')===imp)?(+r.amount||0):0),0);
   const _r2=v=>Math.max(0,Math.round(v*100)/100);
+  // 🔍 Búsqueda MANUAL («Buscar ahora» en un día): completa lo que falte (aunque se borrara a mano) y detecta cambios
+  //    (por nº de expediente, o misma persona/concepto/grupo sin expediente). Nunca borra. Los cambios solo con permiso.
+  const _det={upd:[],add:[]};let updated=0;
+  const _diff=(x,e)=>{const f=['importe','tipo','nombre'];if(iGrupo>=0)f.push('grupo');if(iTasas.length)f.push('tasa');if(iDni>=0&&e.dni)f.push('dni');if(iFp>=0)f.push('fp','fpTasa');
+    const want={};for(const k of f)want[k]=e[k];
+    if(x._refunds&&x._refunds.length){want.importe=_r2(e.importe-_refSum(x,true));if('tasa' in want)want.tasa=_r2(e.tasa-_refSum(x,false))}
+    return f.filter(k=>x[k]!==want[k]).map(k=>[k,x[k],want[k]]);};
+  if(opts.force){
+    for(const[date,arr]of Object.entries(grouped)){const list=opts.dry?JSON.parse(JSON.stringify(entriesOf(date))):entriesOf(date);const _used=new Set();
+      for(const e of arr){_sigs.push(_sigOf(e));if(e.numExp)_exps.push(e.numExp);
+        let ex=e.numExp?list.find(x=>x._csv&&x.numExp===e.numExp&&!_used.has(x)):null;
+        if(!ex) ex=list.find(x=>x._csv&&!_used.has(x)&&!(x.numExp&&e.numExp)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&(x._refunds&&x._refunds.length?(_r2(x.importe+_refSum(x,true))===e.importe&&_r2(x.tasa+_refSum(x,false))===e.tasa):(x.importe===e.importe&&x.tasa===e.tasa)));
+        if(!ex&&!e.numExp) ex=list.find(x=>x._csv&&!x.numExp&&!_used.has(x)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-'));
+        if(ex){_used.add(ex);if(e.numExp&&!ex.numExp)ex.numExp=e.numExp;const d=_diff(ex,e);
+          if(d.length){_det.upd.push({nombre:ex.nombre,numExp:ex.numExp||e.numExp,diffs:d});updated++;if(opts.applyMods)for(const[k,,v]of d)ex[k]=v;if(opts.applyMods&&ex._importeOrig!=null)ex._importeOrig=e.importe}
+          skipped++;continue}
+        list.push(e);_used.add(e);_ids.push(e.id);_det.add.push(e);added++}
+    }
+    if(opts.dry) return {added, updated, det:_det};
+    saveState();render();
+    return {added, updated:opts.applyMods?updated:0, pending:opts.applyMods?0:updated, ids:_ids, sigs:_sigs, exps:_exps, det:_det};
+  }
   for(const[date,arr]of Object.entries(grouped)){const list=entriesOf(date);const _used=new Set();const _later=[];
     const _add=e=>{list.push(e);_used.add(e);_ids.push(e.id);added++};
     for(const e of arr){const _sig=_sigOf(e);_sigs.push(_sig);if(e.numExp)_exps.push(e.numExp);const _same=x=>{if(!x._csv)return false;if(x.numExp&&e.numExp)return x.numExp===e.numExp;/* nº de expediente = prueba de que es la misma revisión */const _rf=x._refunds&&x._refunds.length;return !_used.has(x)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&(_rf?(_r2(x.importe+_refSum(x,true))===e.importe&&_r2(x.tasa+_refSum(x,false))===e.tasa):(x.importe===e.importe&&x.tasa===e.tasa))};
@@ -17813,7 +17926,7 @@ try{setInterval(function(){try{window.updateTrialBadge()}catch(e){}}, 60000)}cat
 // Mostra la versió del programa a la cantonada superior dreta (des d'Electron via preload)
 (function initVersion(){
   try{
-    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.4.7';
+    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.4.8';
     var isElectron = !!(window.appInfo && window.appInfo.isDesktop);
     var HTML_BUILD = '11.12'; // fecha de publicación de este v2.html (dd.mm) para diagnóstico
     var el = document.getElementById('appVersion');
@@ -18527,6 +18640,25 @@ function _legalRecord(installId){
   _legalSend();
 }
 setTimeout(()=>{ try{ _legalSend(); }catch(_){} }, 8000);
+// 📐 La lista de «Entradas del día» llega hasta abajo, a la altura del final de la columna derecha (Histórico)
+function _fitEntriesBox(){
+  const box=document.getElementById('entriesScroll'), hist=document.getElementById('histPanel');
+  if(!box||!hist) return;
+  const b=box.getBoundingClientRect(), r=hist.getBoundingClientRect();   // final real del Histórico (no de la columna)
+  const minH=Math.round(window.innerHeight*0.62);
+  if(r.left < b.right-10){ box.style.maxHeight=minH+'px'; return; }   // pantalla estrecha: columnas apiladas
+  const panelPad=box.parentElement.getBoundingClientRect().bottom-b.bottom;   // relleno inferior del panel
+  const want=Math.floor(r.bottom-b.top-Math.max(0,panelPad));
+  box.style.maxHeight=Math.max(minH,want)+'px';
+}
+(function(){
+  const go=()=>{ try{ _fitEntriesBox(); }catch(_){} };
+  window.addEventListener('resize',go);
+  const start=()=>{ const hist=document.getElementById('histPanel'); if(!hist){ return setTimeout(start,500); }
+    try{ const ro=new ResizeObserver(go); ro.observe(hist); ro.observe(hist.parentElement); const box=document.getElementById('entriesScroll'); if(box&&box.parentElement&&box.parentElement.parentElement) ro.observe(box.parentElement.parentElement); }catch(_){}
+    go(); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+})();
 function showActivationModal(){
   const installId=getInstallId();
   const _needLegal=!legalAccepted();

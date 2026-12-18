@@ -1493,6 +1493,14 @@ async function openDetail(install_id){
       </div>
     </details>
 
+    <!-- ⚖️ PROTECCIÓN DE DATOS FIRMADA (dic 2026) — justificante descargable -->
+    <details style="background:#0b1121" data-testid="details-legal" ontoggle="if(this.open) window._loadLegalForAdmin(this.dataset.iid, this.dataset.email)" data-iid="${(l.install_id||'').replace(/"/g,'&quot;')}" data-email="${(l.client_email||'').replace(/"/g,'&quot;')}">
+      <summary style="padding:14px 26px;cursor:pointer;font-size:12px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #1e293b">⚖️ Protección de datos firmada <span style="color:#fbbf24;font-size:10px;margin-left:4px">términos aceptados · descargar justificante</span></summary>
+      <div style="padding:14px 26px" id="legalAdminBody-${l.install_id}">
+        <div style="color:var(--muted);font-style:italic;padding:8px 0">Cargando…</div>
+      </div>
+    </details>
+
     <!-- ☁️ COPIAS EN LA NUBE (feb 2026) — admin puede enviar cualquiera al cliente -->
     <details style="background:#0b1121" data-testid="details-cloud-backups" ontoggle="if(this.open) window._loadCloudBackupsForAdmin(this.dataset.iid, this.dataset.lkey)" data-iid="${(l.install_id||'').replace(/"/g,'&quot;')}" data-lkey="${(l.license_key||'').replace(/"/g,'&quot;')}">
       <summary style="padding:14px 26px;cursor:pointer;font-size:12px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #1e293b">☁️ Copias en la nube <span style="color:#86efac;font-size:10px;margin-left:4px">soporte al cliente · envía cualquiera de las 30</span></summary>
@@ -1849,6 +1857,48 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ---------------- 👥 Usuarios del Panel (multi-user login) ----------------
 let LEGAL_ITEMS=[];
+let LEGAL_TEXTS={};
+const LEGAL_LABELS={datos_copias:'Responsabilidad de sus datos y copias',cuentas_impuestos:'Revisión de cuentas e impuestos',nube_encargado:'Copia en la nube · encargado del tratamiento (art. 28 RGPD)',limite_responsabilidad:'Límite de responsabilidad',terminos_privacidad:'Términos de uso y Política de privacidad'};
+const LEGAL_SRC={app:'Programa (al activar)','trial-web':'Web · formulario de prueba','request-web':'Web · solicitud de licencia'};
+window._loadLegalForAdmin=async function(iid,email){
+  const box=document.getElementById('legalAdminBody-'+iid); if(!box) return;
+  const tok=sessionStorage.getItem('mcp.admin.token')||ADMIN_TOKEN;
+  const esc=s=>String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  try{
+    const q=new URLSearchParams(); if(iid) q.set('install_id',iid); if(email) q.set('email',email);
+    const r=await fetch('/api/legal/acceptances?'+q.toString(),{headers:{'X-Admin-Token':tok}});
+    if(!r.ok){ box.innerHTML=`<div style="color:#ef4444">Error ${r.status}</div>`; return; }
+    const j=await r.json(); LEGAL_TEXTS=j.texts||{}; const items=j.items||[];
+    window._legalCache=window._legalCache||{}; items.forEach(d=>window._legalCache[d.id]=d);
+    if(!items.length){ box.innerHTML='<div style="color:#fbbf24;font-size:12.5px">Sin aceptación registrada. Los clientes anteriores a diciembre de 2026 no pasaron por la pantalla de aceptación (la aceptación queda registrada en los clientes nuevos).</div>'; return; }
+    box.innerHTML=items.map(d=>`<div data-testid="legal-item" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border:1px solid #1e293b;border-radius:8px;margin-bottom:8px;background:#0f172a">
+      <div style="font-size:12.5px;line-height:1.5"><b style="color:#86efac">✓ ${esc(LEGAL_SRC[d.source]||d.source)}</b> · ${esc(new Date(d.created_at).toLocaleString('es-ES'))}<br>
+      <span style="color:var(--muted)">Versión ${esc(d.terms_version)} · ${(d.clauses||[]).length} cláusula(s) · IP ${esc(d.ip||'—')}${d.email?` · ${esc(d.email)}`:''}</span></div>
+      <button class="ghost" data-testid="legal-download-${esc(d.id)}" style="padding:6px 12px;font-size:12px;border-color:#f5b301;color:#f5b301" onclick="window._legalCert('${esc(d.id)}','${esc(iid)}')">📄 Descargar justificante (PDF)</button></div>`).join('');
+  }catch(e){ box.innerHTML=`<div style="color:#ef4444">${esc(e.message)}</div>`; }
+};
+window._legalCert=function(id,iid){
+  const d=(window._legalCache||{})[id]; if(!d) return;
+  const l=(typeof ALL_LICS!=='undefined'?ALL_LICS:[]).find(x=>x.install_id===iid)||{};
+  const esc=s=>String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  const T=LEGAL_TEXTS[d.terms_version]||{};
+  const rows=(d.clauses||[]).map((k,i)=>`<tr><td style="width:28px;vertical-align:top">☑</td><td><b>${i+1}. ${esc(LEGAL_LABELS[k]||k)}</b><br>${esc(T[k]||'')}</td></tr>`).join('');
+  const html=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Justificante aceptación · ${esc(l.company_name||l.client_name||iid)}</title>
+  <style>@page{size:A4;margin:16mm}body{font-family:Georgia,serif;color:#111;font-size:12.5px;line-height:1.55}h1{font-size:20px;margin:0 0 4px}.k{display:grid;grid-template-columns:200px 1fr;gap:4px 12px;margin:14px 0;padding:12px;border:1px solid #999;border-radius:6px}.k b{color:#333}table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:8px 6px;border-bottom:1px solid #ddd}tr{page-break-inside:avoid}.f{margin-top:24px;font-size:11px;color:#555;border-top:1px solid #999;padding-top:8px}</style></head><body>
+  <h1>Justificante de aceptación de términos y protección de datos</h1>
+  <div style="color:#555">MediCar Plus · Titular: Marc Brugulat Lopez · Carrer de l'Arquebisbe Alemany 25, 08500 Vic (Barcelona) · suport@medicarplus.es</div>
+  <div class="k"><b>Cliente</b><span>${esc(l.company_name||l.client_name||'—')}</span><b>Contacto</b><span>${esc(l.contact_name||l.client_name||'—')}</span><b>NIF / CIF</b><span>${esc(l.tax_id||'—')}</span><b>Email</b><span>${esc(l.client_email||d.email||'—')}</span>
+  <b>ID de instalación</b><span style="font-family:monospace">${esc(d.install_id||iid||'—')}</span><b>Dónde se aceptó</b><span>${esc(LEGAL_SRC[d.source]||d.source)}</span>
+  <b>Fecha y hora (UTC)</b><span>${esc(d.created_at)}</span><b>Fecha y hora (España)</b><span>${esc(new Date(d.created_at).toLocaleString('es-ES',{timeZone:'Europe/Madrid'}))}</span>
+  <b>Dirección IP</b><span style="font-family:monospace">${esc(d.ip||'—')}</span><b>Navegador / programa</b><span style="font-size:11px">${esc(d.user_agent||'—')}${d.app_version?' · app '+esc(d.app_version):''}</span>
+  <b>Versión de los términos</b><span>${esc(d.terms_version)}</span><b>Nº de registro</b><span style="font-family:monospace">${esc(d.id)}</span></div>
+  <div><b>Cláusulas marcadas expresamente por el cliente:</b></div>
+  <table>${rows}</table>
+  <div class="f">Texto completo vigente: https://medicarplus.es/terminos-uso.html y https://medicarplus.es/privacy · Documento generado el ${esc(new Date().toLocaleString('es-ES',{timeZone:'Europe/Madrid'}))} desde el Panel de licencias a partir del registro electrónico guardado en el momento de la aceptación.</div>
+  <script>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+  const w=window.open('','_blank'); if(!w){ alert('Permite las ventanas emergentes para descargar el justificante'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+};
 async function loadLegal(){
   const tok = sessionStorage.getItem('mcp.admin.token') || ADMIN_TOKEN;
   const tb = document.getElementById('legalTbody');

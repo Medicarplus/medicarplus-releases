@@ -12,6 +12,16 @@ from pydantic import BaseModel, Field
 from routes.licenses import require_admin
 
 TERMS_VERSION = "2026-12"
+# Texto exacto que el cliente ve y marca en el programa (por versión) · se usa para el justificante descargable
+LEGAL_TEXTS = {
+    "2026-12": {
+        "datos_copias": "Soy el único responsable de mis datos y de comprobar que mis copias de seguridad están bien hechas y guardadas. MediCar Plus no responde de pérdidas de datos (borrado, avería del equipo, virus, falta de copias…).",
+        "cuentas_impuestos": "Las cifras, cierres de caja e informes son una ayuda: los reviso yo (o mi gestor). MediCar Plus no es asesoría contable ni fiscal y no responde de errores en mis cuentas, impuestos o declaraciones.",
+        "nube_encargado": "Autorizo que las copias de seguridad en la nube (con datos de mis clientes) se guarden en los servidores de MediCar Plus, que actúa como encargado del tratamiento (art. 28 RGPD). Yo soy el responsable de los datos de mis clientes y de tener base legal para tratarlos.",
+        "limite_responsabilidad": "En cualquier caso, la responsabilidad máxima de MediCar Plus se limita al importe que haya pagado en los últimos 12 meses, salvo lo que la ley no permita limitar.",
+        "terminos_privacidad": "He leído y acepto los Términos de uso (https://medicarplus.es/terminos-uso.html) y la Política de privacidad (https://medicarplus.es/privacy).",
+    }
+}
 REQUIRED_CLAUSES = {"datos_copias", "cuentas_impuestos", "nube_encargado", "limite_responsabilidad", "terminos_privacidad"}
 
 
@@ -36,8 +46,8 @@ def _now() -> str:
 async def record_web_consent(db: AsyncIOMotorDatabase, *, source: str, email: str, request: Request, install_id: Optional[str] = None) -> None:
     """Guarda la casilla de consentimiento marcada en formularios web (prueba / solicitud)."""
     await db.legal_acceptances.insert_one({
-        "id": str(uuid.uuid4()), "source": source, "install_id": install_id, "email": email,
-        "terms_version": TERMS_VERSION, "clauses": ["terminos_privacidad"],
+        "id": str(uuid.uuid4()), "source": source, "install_id": install_id, "email": (email or "").strip().lower(),
+        "terms_version": TERMS_VERSION, "clauses": ["terminos_privacidad"], "email_raw": email,
         "ip": _ip(request),
         "user_agent": request.headers.get("user-agent", "")[:300], "created_at": _now(),
     })
@@ -66,8 +76,16 @@ def build_legal_router(db: AsyncIOMotorDatabase) -> APIRouter:
         return {"ok": True, "id": doc["id"]}
 
     @router.get("/acceptances", dependencies=[Depends(require_admin)])
-    async def list_acceptances(limit: int = Query(500, ge=1, le=2000)):
-        docs = await db.legal_acceptances.find({}, {"_id": 0}).sort("created_at", -1).to_list(limit)
+    async def list_acceptances(limit: int = Query(500, ge=1, le=2000), install_id: Optional[str] = None, email: Optional[str] = None):
+        q: dict = {}
+        ors = []
+        if install_id:
+            ors.append({"install_id": install_id})
+        if email:
+            ors.append({"email": email.strip().lower()})
+        if ors:
+            q = {"$or": ors}
+        docs = await db.legal_acceptances.find(q, {"_id": 0}).sort("created_at", -1).to_list(limit)
         ids = list({d["install_id"] for d in docs if d.get("install_id")})
         lic = {}
         if ids:
@@ -79,6 +97,6 @@ def build_legal_router(db: AsyncIOMotorDatabase) -> APIRouter:
                 d["client_name"] = l.get("company_name") or l.get("client_name")
                 d["client_email"] = l.get("client_email")
                 d["plan"] = l.get("plan")
-        return {"items": docs, "terms_version": TERMS_VERSION}
+        return {"items": docs, "terms_version": TERMS_VERSION, "texts": LEGAL_TEXTS}
 
     return router
