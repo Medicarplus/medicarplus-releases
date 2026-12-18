@@ -5783,7 +5783,14 @@ async function _gicAutoScan(manual){
       if(rec.mtime===res.mtime && rec.size===res.size) break;
       if(back>0 && rec.mtime) break;      // archivo de un día anterior ya importado una vez: solo se sigue actualizando el de HOY
       if(Date.now() - (+res.mtime||0) < 20000){ waiting++; break; }            // GIC aún lo está guardando: se lee en la próxima pasada
-      await _gicApply(iso, res, _gicDecodeRows(res.name, res.b64), manual);
+      const rows=_gicDecodeRows(res.name, res.b64);
+      await _gicApply(iso, res, rows, manual);
+      // Archivo de HOY modificado hoy: si cambian precios / datos de fichas ya importadas, se pregunta (Aceptar · Ver · Rechazar).
+      // Al día siguiente ya no se pregunta (back>0).
+      if(back===0 && rows && rows.length && currentCompany==='trafic'){
+        const dry=await importTrafficRows(rows,{force:true, modsOnly:true, dry:true, onlyDate:iso});
+        if(dry && dry.updated) _gicAsk(iso, res, rows, dry, {modsOnly:true});
+      }
       break;
     }
   }catch(err){ console.warn('[gic-auto]', err); }
@@ -5846,12 +5853,12 @@ function _gicManualDone(iso,res,o){
   const parts=[o.added?`${o.added} nueva(s) añadida(s)`:'', o.updated?`${o.updated} modificada(s)`:'', o.pending?`${o.pending} cambio(s) rechazado(s)`:''].filter(Boolean).join(' · ');
   toast(`📥 ${res.name} · día ${d}: ${parts||'sin cambios'}`, 7000);
 }
-async function _gicDecide(iso,res,rows,accept){
+async function _gicDecide(iso,res,rows,accept,opt){
   if(currentCompany!=='trafic'){ toast('Cambia a Empresa 1 para decidir sobre el archivo'); return false; }
-  const o=await importTrafficRows(rows,{force:true, onlyDate:iso, applyMods:!!accept});
+  const o=await importTrafficRows(rows,{force:true, onlyDate:iso, applyMods:!!accept, modsOnly:!!(opt&&opt.modsOnly)});
   _gicRemember(iso,res,o); _gicManualDone(iso,res,o); return true;
 }
-function _gicAsk(iso,res,rows,dry){
+function _gicAsk(iso,res,rows,dry,opt){
   document.querySelectorAll('[data-testid="gic-ask"]').forEach(x=>x.remove());
   const dLabel=new Date(iso+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
   const el=document.createElement('div'); el.setAttribute('data-testid','gic-ask');
@@ -5866,7 +5873,7 @@ function _gicAsk(iso,res,rows,dry){
       <button class="btn" data-testid="gic-ask-reject" style="flex:1;background:#7f1d1d;border-color:#7f1d1d;color:#fff;font-weight:700">Rechazar</button>
     </div>`;
   document.body.appendChild(el);
-  const act=async accept=>{ if(await _gicDecide(iso,res,rows,accept)){ el.remove(); document.querySelectorAll('[data-testid="gic-diff-back"]').forEach(x=>x.remove()); } };
+  const act=async accept=>{ if(await _gicDecide(iso,res,rows,accept,opt)){ el.remove(); document.querySelectorAll('[data-testid="gic-diff-back"]').forEach(x=>x.remove()); } };
   el.querySelector('[data-testid="gic-ask-accept"]').onclick=()=>act(true);
   el.querySelector('[data-testid="gic-ask-reject"]').onclick=()=>act(false);
   el.querySelector('[data-testid="gic-ask-view"]').onclick=()=>_gicDiffView(dLabel,res,dry,act);
@@ -6032,6 +6039,7 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
         if(ex){_used.add(ex);if(e.numExp&&!ex.numExp)ex.numExp=e.numExp;const d=_diff(ex,e);
           if(d.length){_det.upd.push({nombre:ex.nombre,numExp:ex.numExp||e.numExp,diffs:d});updated++;if(opts.applyMods)for(const[k,,v]of d)ex[k]=v;if(opts.applyMods&&ex._importeOrig!=null)ex._importeOrig=e.importe}
           skipped++;continue}
+        if(opts.modsOnly)continue;   // auto de hoy: solo se proponen cambios, nunca se vuelven a meter las borradas a mano
         list.push(e);_used.add(e);_ids.push(e.id);_det.add.push(e);added++}
     }
     if(opts.dry) return {added, updated, det:_det};

@@ -124,6 +124,28 @@ async () => {
     reset(); files[lblOf(D0)]={mtime:1000,csv:one(D0,'HOY')}; await _gicAutoScan();
     files[lblOf(D0)]={mtime:2000,csv:one(D0,'HOY')+one(D0,'NUEVO')}; await _gicAutoScan();
     ok(traf(T).length===2,'archivo de HOY guardado otra vez → añade la persona nueva sola'); }
+  // 21 · archivo de HOY: cambio de precio → pregunta (Aceptar · Ver · Rechazar); ayer ya no pregunta
+  { const RT=(dt,n,imp,fp)=>`${txtOf(dt)};1A;PEPA;ROS;;${n};Renovación;Conducir;${imp};${fp||'E'};${imp};0;${fp||'E'}\n`;
+    const eT=n=>traf(T).find(e=>e.numExp===String(n));
+    reset(); files[lblOf(D0)]={mtime:1000,csv:HN+RT(D0,1,'66,5')+RT(D0,2,'66,5')+RT(D0,3,'40')};
+    await _gicAutoScan(); ok(traf(T).length===3 && !document.querySelector('[data-testid=gic-ask]'),'hoy · primera vez: entra sin preguntar');
+    state.byDate[T]=traf(T).filter(e=>e.numExp!=='3'); saveState();
+    files[lblOf(D0)]={mtime:2000,csv:HN+RT(D0,1,'80','T')+RT(D0,2,'66,5')+RT(D0,3,'45')+RT(D0,4,'50')};
+    await _gicAutoScan(); const a1=document.querySelector('[data-testid=gic-ask]');
+    ok(!!a1 && eT(1).importe===66.5 && !!eT(4) && !eT(3),'hoy · precio cambiado → pregunta; la nueva entra sola; la borrada a mano no vuelve');
+    a1.querySelector('[data-testid=gic-ask-view]').click(); await new Promise(r=>setTimeout(r,200));
+    const m1=document.querySelector('[data-testid=gic-diff-modal]'); ok(!!m1 && /66,50/.test(m1.innerText) && /80,00/.test(m1.innerText) && /PEPA/.test(m1.innerText),'hoy · Ver señala dónde: PEPA ROS 66,50 → 80,00');
+    m1.querySelector('[data-testid=gic-diff-accept]').click(); await new Promise(r=>setTimeout(r,300));
+    ok(eT(1).importe===80 && eT(1).fp==='T' && traf(T).length===3 && !eT(3),'hoy · Aceptar → 80 € Tarjeta, sin duplicar y sin resucitar la borrada');
+    files[lblOf(D0)]={mtime:3000,csv:HN+RT(D0,1,'90')+RT(D0,2,'66,5')+RT(D0,4,'50')};
+    await _gicAutoScan(); const a2=document.querySelector('[data-testid=gic-ask]');
+    a2.querySelector('[data-testid=gic-ask-reject]').click(); await new Promise(r=>setTimeout(r,300));
+    ok(eT(1).importe===80,'hoy · Rechazar → se queda el precio del programa');
+    files[lblOf(D0)].mtime=3000; await _gicAutoScan(); ok(!document.querySelector('[data-testid=gic-ask]'),'hoy · no vuelve a preguntar si el archivo no cambia');
+    reset(); const D1b=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+    files[lblOf(D1b)]={mtime:1000,csv:HN+RT(D1b,1,'66,5')}; await _gicAutoScan();
+    files[lblOf(D1b)]={mtime:2000,csv:HN+RT(D1b,1,'99')}; await _gicAutoScan();
+    ok(!document.querySelector('[data-testid=gic-ask]') && traf(isoOf(D1b))[0].importe===66.5,'ayer · el archivo cambia pero ya no es el día → ni pregunta ni cambia'); }
   // 20 · «Buscar ahora» (manual) en el día abierto: completa lo borrado, sin duplicar; cambios → Aceptar / Rechazar / Ver
   { const R=(n,imp,fp)=>`${txtOf(D3)};1A;PEPE;LUIS;;${n};Renovación;Conducir;${imp};${fp||'E'};${imp};0;${fp||'E'}\n`;
     const I3=isoOf(D3); const e3=n=>traf(I3).find(e=>e.numExp===String(n));
