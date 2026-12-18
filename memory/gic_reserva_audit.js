@@ -17,7 +17,7 @@ async () => {
   const H='FECHA;NOMBRE;APELLIDO1;APELLIDO2;DNI;TIPO;GRUPO;IMPORTE;TASA;FP\n';
   const row=(dt,n,a1,dni,tipo,grupo,imp,tasa,fp)=>`${txtOf(dt)};${n};${a1};;${dni};${tipo};${grupo};${imp};${tasa};${fp}\n`;
   const traf=iso=>(state.byDate[iso]||[]).filter(e=>e.kind==='TRAF');
-  const reset=()=>{ state.byDate={}; saveState(); localStorage.removeItem(GIC_AUTO_KEY); Object.keys(files).forEach(k=>delete files[k]); calls.length=0; document.querySelectorAll('[data-testid=gic-auto-notice]').forEach(x=>x.remove()); };
+  const reset=()=>{ state.byDate={}; saveState(); localStorage.removeItem(GIC_AUTO_KEY); Object.keys(files).forEach(k=>delete files[k]); calls.length=0; document.querySelectorAll('[data-testid=gic-auto-notice],[data-gic-confirm]').forEach(x=>x.remove()); };
   const DIR='C:\\EXCEL\\MARC\\INFORMES GIC';
   // 1 · sin carpeta recordada → no busca
   reset(); localStorage.removeItem('caja.gic.dir'); await _gicAutoScan();
@@ -109,6 +109,42 @@ async () => {
     files[lblOf(V15)]={mtime:1000,csv:H+row(V15,'VIEJO','X','8Z','Renovación','Conducir','66,50','0','Efectivo')};
     await _gicAutoScan(); ok(traf(isoOf(V)).length===1 && traf(T).length===0,'archivo del viernes subido el lunes → entra en el viernes');
     ok(traf(isoOf(V15)).length===0,'archivo de hace 15 días → no se toca'); }
+  // 18 · archivo de hace MÁS de 3 días → pide confirmación con el día; 3 días o menos → no
+  { reset(); const D5=new Date(now.getFullYear(),now.getMonth(),now.getDate()-5), I5=isoOf(D5);
+    const r5=(imp)=>H+row(D5,'CINCO','DIAS','5Z','Renovación','Conducir',imp,'0','Efectivo');
+    files[lblOf(D5)]={mtime:1000,csv:r5('66,50')};
+    await _gicAutoScan(); const c1=document.querySelector('[data-gic-confirm]');
+    ok(!c1 && traf(I5).length===1,'día de hace 5 días, solo AÑADIR → entra sin preguntar');
+    files[lblOf(D5)]={mtime:2000,csv:r5('70,00')}; await _gicAutoScan();
+    const c2=document.querySelector('[data-gic-confirm]'); ok(!!c2 && traf(I5)[0].importe===66.5,'precio cambiado en día antiguo → pregunta antes de MODIFICAR');
+    const dayTxt=(c2&&c2.querySelector('[data-testid=gic-confirm-day]').textContent)||'';
+    ok(dayTxt===D5.toLocaleDateString('es-ES',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),'la confirmación dice el día: '+dayTxt);
+    await _gicAutoScan(); ok(document.querySelectorAll('[data-gic-confirm]').length===1,'no repite el aviso mientras está abierto');
+    c2.querySelector('[data-testid=gic-confirm-skip]').click(); await new Promise(r=>setTimeout(r,300));
+    await _gicAutoScan(); ok(!document.querySelector('[data-gic-confirm]') && traf(I5)[0].importe===66.5,'No aplicar → no cambia y no vuelve a preguntar');
+    files[lblOf(D5)].mtime=3000; await _gicAutoScan(); const c3=document.querySelector('[data-gic-confirm]');
+    ok(!!c3,'si vuelves a guardar el archivo → pregunta otra vez');
+    c3.querySelector('[data-testid=gic-confirm-apply]').click(); await new Promise(r=>setTimeout(r,300));
+    ok(traf(I5)[0].importe===70 && traf(I5).length===1,'Aplicar → corregido a 70 sin duplicar');
+    files[lblOf(D5)].mtime=4000; await _gicAutoScan(); ok(!document.querySelector('[data-gic-confirm]'),'archivo guardado sin cambios reales → no pregunta');
+    // expedientes en día antiguo: uno modificado + uno nuevo → pregunta; «No aplicar» añade el nuevo y no modifica
+    reset(); const RQ=(n,imp)=>`${txtOf(D5)};1A;PEPE;LUIS;;${n};Renovación;Conducir;${imp};E;${imp};0;E\n`;
+    files[lblOf(D5)]={mtime:1000,csv:HN+RQ(1,'66,5')}; await _gicAutoScan(); ok(traf(I5).length===1 && !document.querySelector('[data-gic-confirm]'),'exp nuevo en día antiguo → sin preguntar');
+    files[lblOf(D5)]={mtime:2000,csv:HN+RQ(1,'80')+RQ(2,'66,5')}; await _gicAutoScan();
+    const c4=document.querySelector('[data-gic-confirm]'); ok(!!c4 && traf(I5).length===1,'modificado + nuevo → pregunta, aún no toca nada');
+    c4.querySelector('[data-testid=gic-confirm-skip]').click(); await new Promise(r=>setTimeout(r,300));
+    ok(traf(I5).length===2 && traf(I5).find(e=>e.numExp==='1').importe===66.5,'No aplicar → añade el nuevo, NO modifica el otro');
+    await _gicAutoScan(); ok(!document.querySelector('[data-gic-confirm]'),'no vuelve a preguntar sin volver a guardar');
+    files[lblOf(D5)].mtime=3000; await _gicAutoScan(); const c5=document.querySelector('[data-gic-confirm]'); ok(!!c5,'al volver a guardar → vuelve a preguntar la modificación');
+    c5.querySelector('[data-testid=gic-confirm-view]').click(); await new Promise(r=>setTimeout(r,300));
+    const md=document.querySelector('[data-testid=gic-diff-modal]'); const mt=md?md.innerText:'';
+    ok(!!md && /CAMBIA/.test(mt) && /PEPE LUIS/.test(mt) && /66,50/.test(mt) && /80,00/.test(mt),'Ver día → detalle marcado: PEPE LUIS importe 66,50 → 80,00');
+    ok(currentDate===I5,'Ver día → abre el día del cambio');
+    md.querySelector('[data-testid=gic-diff-apply]').click(); await new Promise(r=>setTimeout(r,300));
+    ok(traf(I5).length===2 && traf(I5).find(e=>e.numExp==='1').importe===80,'Aplicar → modificado a 80, sin duplicar');
+    reset(); const D3b=new Date(now.getFullYear(),now.getMonth(),now.getDate()-3);
+    files[lblOf(D3b)]={mtime:1000,csv:H+row(D3b,'TRES','DIAS','3Z','Renovación','Conducir','66,50','0','Efectivo')};
+    await _gicAutoScan(); ok(!document.querySelector('[data-gic-confirm]') && traf(isoOf(D3b)).length===1,'hace 3 días → sin confirmación'); }
   // 16 · SINCRONIZACIÓN auto: el archivo manda (precio cambiado, revisión quitada, archivo borrado)
   const RP=(n,g,imp,fp)=>`${txtOf(D0)};47853454E;MARC;BRUGULAT;LOPEZ;${n};Renovación;${g};${imp};${fp||'E'};${imp};0;${fp||'E'}\n`;
   const _ent=n=>traf(T).find(e=>e.numExp===String(n));
