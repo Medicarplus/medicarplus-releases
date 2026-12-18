@@ -130,3 +130,4 @@ Full-stack POS and management application for medical driver-license centers.
   36) v2.4.9 (la 2.4.8 ya publicada): Buscar ahora en días ANTERIORES solo completa revisiones que falten; nunca propone ni cambia precios (se corrigen a mano). Solo HOY se proponen cambios (Aceptar/Ver/Rechazar). Versión package.json 2.4.9. Tests gic 87/0, money 58/0.
   37) v2.5.0: Buscar ahora con archivo recién guardado → indica los segundos exactos (máx 20) y lo lee solo al terminar, sin volver a pulsar.
   38) REGLA: antes de dar instrucciones de publicar, subir SIEMPRE package.json a la versión siguiente de la última publicada por el usuario. Última publicada: 2.4.9 → preparada 2.5.0.
+  39) v2.5.0: aviso de cambios (hoy y Buscar ahora) SOLO si cambia dinero (importe, tasa, FP, FP tasa). Cambios solo de nombre/DNI/grupo no preguntan ni se aplican. Tests gic 88/0, money 58/0.

@@ -6045,7 +6045,8 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
         let ex=e.numExp?list.find(x=>x._csv&&x.numExp===e.numExp&&!_used.has(x)):null;
         if(!ex) ex=list.find(x=>x._csv&&!_used.has(x)&&!(x.numExp&&e.numExp)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&(x._refunds&&x._refunds.length?(_r2(x.importe+_refSum(x,true))===e.importe&&_r2(x.tasa+_refSum(x,false))===e.tasa):(x.importe===e.importe&&x.tasa===e.tasa)));
         if(!ex&&!e.numExp) ex=list.find(x=>x._csv&&!x.numExp&&!_used.has(x)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-'));
-        if(ex){_used.add(ex);if(e.numExp&&!ex.numExp)ex.numExp=e.numExp;const d=_diff(ex,e);
+        if(ex){_used.add(ex);if(e.numExp&&!ex.numExp)ex.numExp=e.numExp;let d=_diff(ex,e);
+          if(!d.some(([k])=>k==='importe'||k==='tasa'||k==='fp'||k==='fpTasa')) d=[];   // solo se pregunta si cambia el DINERO (importe, tasa o forma de pago)
           if(d.length){_det.upd.push({nombre:ex.nombre,numExp:ex.numExp||e.numExp,diffs:d});updated++;if(opts.applyMods)for(const[k,,v]of d)ex[k]=v;if(opts.applyMods&&ex._importeOrig!=null)ex._importeOrig=e.importe}
           skipped++;continue}
         if(opts.modsOnly)continue;   // auto de hoy: solo se proponen cambios, nunca se vuelven a meter las borradas a mano

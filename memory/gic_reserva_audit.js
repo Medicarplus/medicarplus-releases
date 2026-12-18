@@ -142,6 +142,10 @@ async () => {
     a2.querySelector('[data-testid=gic-ask-reject]').click(); await new Promise(r=>setTimeout(r,300));
     ok(eT(1).importe===80,'hoy · Rechazar → se queda el precio del programa');
     files[lblOf(D0)].mtime=3000; await _gicAutoScan(); ok(!document.querySelector('[data-testid=gic-ask]'),'hoy · no vuelve a preguntar si el archivo no cambia');
+    files[lblOf(D0)]={mtime:4000,csv:HN+RT(D0,1,'90')+RT(D0,2,'66,5')+RT(D0,4,'50')+RT(D0,5,'30')}; await _gicAutoScan();
+    document.querySelectorAll('[data-testid=gic-ask]').forEach(x=>x.remove());
+    files[lblOf(D0)]={mtime:5000,csv:HN+RT(D0,1,'80','T')+RT(D0,2,'66,5').replace('PEPA','PEPITA')+RT(D0,4,'50')+RT(D0,5,'30')+RT(D0,6,'25')};
+    await _gicAutoScan(); ok(!document.querySelector('[data-testid=gic-ask]') && !!eT(6),'hoy · solo revisiones nuevas (y un nombre retocado) → entran sin pedir permiso');
     reset(); const D1b=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
     files[lblOf(D1b)]={mtime:1000,csv:HN+RT(D1b,1,'66,5')}; await _gicAutoScan();
     files[lblOf(D1b)]={mtime:2000,csv:HN+RT(D1b,1,'99')}; await _gicAutoScan();
