@@ -118,3 +118,4 @@ Full-stack POS and management application for medical driver-license centers.
   24) v2.4.7: el NÚMERO de expediente manda: mismo nº = misma revisión (duplicado aunque se haya editado); nº distinto = otra revisión siempre. Sin nº: conteo por campos. gic_reserva_audit 52/52.
   25) v2.4.7: Auditoría excluye traspasos caja/cajón/banco y devoluciones SIN cliente; devoluciones a cliente se agrupan con su ficha (sin alterar categoría). Probado.
   26) v2.4.7: Auto-import GIC sincroniza: el archivo manda (precio/FP/tipo cambiados se corrigen en la misma ficha por nº expediente; revisión quitada del archivo se quita del programa salvo si tiene devoluciones; borrar archivo o archivo vacío no borra nada; borrada a mano no vuelve; fichas manuales nunca se tocan). Test memory/gic_reserva_audit.js 66/0.
+  27) v2.4.7: Auto-import GIC revisa hoy + 14 días anteriores (GIC_DAYS_BACK) por nombre de archivo; avisos apilados por día. Test 68/0.

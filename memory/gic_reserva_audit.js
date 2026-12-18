@@ -23,12 +23,12 @@ async () => {
   reset(); localStorage.removeItem('caja.gic.dir'); await _gicAutoScan();
   ok(calls.length===0,'sin carpeta recordada no busca nada');
   localStorage.setItem('caja.gic.dir',DIR);
-  // 2 · solo la carpeta recordada y solo hoy + 2 días anteriores
+  // 2 · solo la carpeta recordada y solo hoy + 14 días anteriores
   reset(); await _gicAutoScan();
   ok(calls.every(c=>c.dir===DIR),'solo busca en la carpeta recordada');
   const labels=calls.map(c=>c.label).sort();
-  const exp=[0,1,2].map(b=>lblOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-b))).sort();
-  ok(JSON.stringify(labels)===JSON.stringify(exp),'busca solo hoy y los 2 días anteriores: '+labels.join(', '));
+  const exp=[...Array(15).keys()].map(b=>lblOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-b))).sort();
+  ok(JSON.stringify(labels)===JSON.stringify(exp),'busca solo hoy y los 14 días anteriores ('+labels.length+')');
   // 3 · import básico + filtra filas de otras fechas
   reset();
   files[lblOf(D0)]={mtime:1000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','24,58','Efectivo')+row(D0,'JUAN','PEREZ','2J','Expedición','Conducir','51,00','0','Tarjeta')+row(D3,'OTRO','DIA','3K','Renovación','Conducir','66,50','0','Efectivo')+row(D1,'AYER','X','4L','Renovación','Conducir','66,50','0','Efectivo')};
@@ -103,6 +103,12 @@ async () => {
   state.byDate[T].pop(); saveState(); files[lblOf(D0)].mtime=3000; await _gicAutoScan(); ok(traf(T).length===1,'auto: borro 1 a mano → no vuelve (1)');
   files[lblOf(D0)]={mtime:4000,csv:H+A+A+A}; await _gicAutoScan(); ok(traf(T).length===2,'auto: llega una 3ª fila igual → añade solo esa (2)');
   reset(); await importTrafficRows(parseCSV(H+A+A)); files[lblOf(D0)]={mtime:1000,csv:H+A+A}; await _gicAutoScan(); ok(traf(T).length===2,'auto tras importar a mano las 2 → no duplica (2)');
+  // 17 · lunes: archivo del viernes guardado días después → se importa en su día
+  { reset(); const V=new Date(now.getFullYear(),now.getMonth(),now.getDate()-3), V15=new Date(now.getFullYear(),now.getMonth(),now.getDate()-15);
+    files[lblOf(V)]={mtime:1000,csv:H+row(V,'VIERNES','X','9Z','Renovación','Conducir','66,50','0','Efectivo')};
+    files[lblOf(V15)]={mtime:1000,csv:H+row(V15,'VIEJO','X','8Z','Renovación','Conducir','66,50','0','Efectivo')};
+    await _gicAutoScan(); ok(traf(isoOf(V)).length===1 && traf(T).length===0,'archivo del viernes subido el lunes → entra en el viernes');
+    ok(traf(isoOf(V15)).length===0,'archivo de hace 15 días → no se toca'); }
   // 16 · SINCRONIZACIÓN auto: el archivo manda (precio cambiado, revisión quitada, archivo borrado)
   const RP=(n,g,imp,fp)=>`${txtOf(D0)};47853454E;MARC;BRUGULAT;LOPEZ;${n};Renovación;${g};${imp};${fp||'E'};${imp};0;${fp||'E'}\n`;
   const _ent=n=>traf(T).find(e=>e.numExp===String(n));

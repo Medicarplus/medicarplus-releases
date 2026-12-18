@@ -5701,7 +5701,7 @@ $('#fileInput').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{
 function parseCSV(text){const out=[];let row=[],cell='',inQ=false;for(let i=0;i<text.length;i++){const c=text[i];if(inQ){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else inQ=false}else cell+=c}else{if(c==='"')inQ=true;else if(c===';'){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(c==='\r'){}else cell+=c}}if(cell.length||row.length){row.push(cell);out.push(row)}return out.filter(r=>r.some(x=>x&&x.trim()!==''))}
 // 📥 Dic 2026 · Importación AUTOMÁTICA del CSV de GIC (solo escritorio · Empresa 1).
 //   Busca en la última carpeta desde la que se importó un archivo llamado exactamente
-//   DD-MM-AAAA (.csv/.xlsx/.xls) de hoy (y de los 2 días anteriores, por si se cerró el programa).
+//   DD-MM-AAAA (.csv/.xlsx/.xls) de hoy y de los 14 días anteriores (fines de semana, puentes, vacaciones).
 //   · Solo importa filas de esa fecha · solo añade clientes nuevos (nunca borra nada).
 //   · Si el usuario borra una entrada importada, no vuelve a entrar (se recuerdan las filas ya importadas).
 //   · «Rechazar» quita lo importado automáticamente de ese archivo y no lo vuelve a intentar.
@@ -5716,6 +5716,7 @@ function _gicDecodeRows(name, b64){
   return parseCSV(text);
 }
 let _gicBusy=false;
+const GIC_DAYS_BACK=14;
 async function _gicAutoScan(manual){
   if(_gicBusy) return;
   if(!(window.appInfo && typeof window.appInfo.findGicFile==='function')) return;
@@ -5724,7 +5725,7 @@ async function _gicAutoScan(manual){
   _gicBusy=true; let found=0, waiting=0, rejected=0;
   try{
     const map=_gicLoad(); const now=new Date();
-    for(let back=2; back>=0; back--){
+    for(let back=GIC_DAYS_BACK; back>=0; back--){
       const d=new Date(now.getFullYear(), now.getMonth(), now.getDate()-back);
       const p=n=>String(n).padStart(2,'0');
       const iso=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`, label=`${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}`;
@@ -5761,13 +5762,15 @@ function _gicStatus(){
   const dir=localStorage.getItem('caja.gic.dir');
   const short=dir?dir.split(/[\\/]/).filter(Boolean).slice(-1)[0]:'';
   el.innerHTML=dir?`📥 Auto GIC: <b style="color:#e2e8f0">${escapeHtml(short)}</b> <button type="button" class="btn" data-testid="gic-scan-now" style="padding:3px 9px;font-size:11px">Buscar ahora</button>`:`📥 Auto GIC: importa una vez a mano para elegir la carpeta`;
-  el.title=dir?('Busca el archivo con la fecha de hoy (DD-MM-AAAA) en: '+dir+' · al abrir y cada 5 minutos'):'La carpeta se recuerda la primera vez que importas un CSV a mano';
+  el.title=dir?('Busca los archivos con fecha (DD-MM-AAAA) de hoy y de los '+GIC_DAYS_BACK+' días anteriores en: '+dir+' · al abrir y cada 5 minutos'):'La carpeta se recuerda la primera vez que importas un CSV a mano';
   const b=el.querySelector('[data-testid=gic-scan-now]'); if(b) b.onclick=()=>_gicAutoScan(true);
 }
 function _gicNotice(iso, file, added, updated, removed){
-  document.querySelectorAll('[data-testid="gic-auto-notice"]').forEach(x=>x.remove());
-  const el=document.createElement('div'); el.setAttribute('data-testid','gic-auto-notice');
-  el.style.cssText='position:fixed;right:20px;bottom:20px;z-index:100050;max-width:400px;background:#0f172a;border:2px solid #22c55e;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.55);color:#e2e8f0;font-size:13px;line-height:1.45';
+  // Un aviso por día (si el lunes entran viernes y sábado, se ven los dos, uno encima del otro)
+  document.querySelectorAll(`[data-gic-iso="${iso}"]`).forEach(x=>x.remove());
+  const _stack=document.querySelectorAll('[data-testid="gic-auto-notice"]').length;
+  const el=document.createElement('div'); el.setAttribute('data-testid','gic-auto-notice'); el.setAttribute('data-gic-iso',iso);
+  el.style.cssText=`position:fixed;right:20px;bottom:${20+_stack*150}px;z-index:100050;`+'max-width:400px;background:#0f172a;border:2px solid #22c55e;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.55);color:#e2e8f0;font-size:13px;line-height:1.45';
   el.innerHTML=`<div style="font-weight:800;color:#22c55e;margin-bottom:4px">📥 Importado automáticamente</div>
     <div><b>${escapeHtml(file)}</b> · día <b>${iso.split('-').reverse().join('/')}</b>: ${[added?`${added} entrada(s) nueva(s)`:'',updated?`${updated} corregida(s) según el archivo`:'',removed?`${removed} quitada(s) (ya no están en el archivo)`:''].filter(Boolean).join(' · ')}.</div>
     <div style="display:flex;gap:8px;margin-top:10px">
