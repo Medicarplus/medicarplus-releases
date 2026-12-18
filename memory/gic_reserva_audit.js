@@ -26,7 +26,7 @@ async () => {
   // 2 · solo la carpeta recordada y solo hoy + 14 días anteriores
   reset(); await _gicAutoScan();
   ok(calls.every(c=>c.dir===DIR),'solo busca en la carpeta recordada');
-  const labels=calls.map(c=>c.label).sort();
+  const labels=calls.map(c=>c.label).sort();  // sin archivos: mira de hoy hacia atrás hasta 14 días buscando el último
   const exp=[...Array(15).keys()].map(b=>lblOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-b))).sort();
   ok(JSON.stringify(labels)===JSON.stringify(exp),'busca solo hoy y los 14 días anteriores ('+labels.length+')');
   // 3 · import básico + filtra filas de otras fechas
@@ -103,87 +103,47 @@ async () => {
   state.byDate[T].pop(); saveState(); files[lblOf(D0)].mtime=3000; await _gicAutoScan(); ok(traf(T).length===1,'auto: borro 1 a mano → no vuelve (1)');
   files[lblOf(D0)]={mtime:4000,csv:H+A+A+A}; await _gicAutoScan(); ok(traf(T).length===2,'auto: llega una 3ª fila igual → añade solo esa (2)');
   reset(); await importTrafficRows(parseCSV(H+A+A)); files[lblOf(D0)]={mtime:1000,csv:H+A+A}; await _gicAutoScan(); ok(traf(T).length===2,'auto tras importar a mano las 2 → no duplica (2)');
-  // 17 · lunes: archivo del viernes guardado días después → se importa en su día
-  { reset(); const V=new Date(now.getFullYear(),now.getMonth(),now.getDate()-3), V15=new Date(now.getFullYear(),now.getMonth(),now.getDate()-15);
-    files[lblOf(V)]={mtime:1000,csv:H+row(V,'VIERNES','X','9Z','Renovación','Conducir','66,50','0','Efectivo')};
-    files[lblOf(V15)]={mtime:1000,csv:H+row(V15,'VIEJO','X','8Z','Renovación','Conducir','66,50','0','Efectivo')};
-    await _gicAutoScan(); ok(traf(isoOf(V)).length===1 && traf(T).length===0,'archivo del viernes subido el lunes → entra en el viernes');
-    ok(traf(isoOf(V15)).length===0,'archivo de hace 15 días → no se toca'); }
-  // 18 · archivo de hace MÁS de 3 días → pide confirmación con el día; 3 días o menos → no
-  { reset(); const D5=new Date(now.getFullYear(),now.getMonth(),now.getDate()-5), I5=isoOf(D5);
-    const r5=(imp)=>H+row(D5,'CINCO','DIAS','5Z','Renovación','Conducir',imp,'0','Efectivo');
-    files[lblOf(D5)]={mtime:1000,csv:r5('66,50')};
-    await _gicAutoScan(); const c1=document.querySelector('[data-gic-confirm]');
-    ok(!c1 && traf(I5).length===1,'día de hace 5 días, solo AÑADIR → entra sin preguntar');
-    files[lblOf(D5)]={mtime:2000,csv:r5('70,00')}; await _gicAutoScan();
-    const c2=document.querySelector('[data-gic-confirm]'); ok(!!c2 && traf(I5)[0].importe===66.5,'precio cambiado en día antiguo → pregunta antes de MODIFICAR');
-    const dayTxt=(c2&&c2.querySelector('[data-testid=gic-confirm-day]').textContent)||'';
-    ok(dayTxt===D5.toLocaleDateString('es-ES',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}),'la confirmación dice el día: '+dayTxt);
-    await _gicAutoScan(); ok(document.querySelectorAll('[data-gic-confirm]').length===1,'no repite el aviso mientras está abierto');
-    c2.querySelector('[data-testid=gic-confirm-skip]').click(); await new Promise(r=>setTimeout(r,300));
-    await _gicAutoScan(); ok(!document.querySelector('[data-gic-confirm]') && traf(I5)[0].importe===66.5,'No aplicar → no cambia y no vuelve a preguntar');
-    files[lblOf(D5)].mtime=3000; await _gicAutoScan(); const c3=document.querySelector('[data-gic-confirm]');
-    ok(!!c3,'si vuelves a guardar el archivo → pregunta otra vez');
-    c3.querySelector('[data-testid=gic-confirm-apply]').click(); await new Promise(r=>setTimeout(r,300));
-    ok(traf(I5)[0].importe===70 && traf(I5).length===1,'Aplicar → corregido a 70 sin duplicar');
-    files[lblOf(D5)].mtime=4000; await _gicAutoScan(); ok(!document.querySelector('[data-gic-confirm]'),'archivo guardado sin cambios reales → no pregunta');
-    // expedientes en día antiguo: uno modificado + uno nuevo → pregunta; «No aplicar» añade el nuevo y no modifica
-    reset(); const RQ=(n,imp)=>`${txtOf(D5)};1A;PEPE;LUIS;;${n};Renovación;Conducir;${imp};E;${imp};0;E\n`;
-    files[lblOf(D5)]={mtime:1000,csv:HN+RQ(1,'66,5')}; await _gicAutoScan(); ok(traf(I5).length===1 && !document.querySelector('[data-gic-confirm]'),'exp nuevo en día antiguo → sin preguntar');
-    files[lblOf(D5)]={mtime:2000,csv:HN+RQ(1,'80')+RQ(2,'66,5')}; await _gicAutoScan();
-    const c4=document.querySelector('[data-gic-confirm]'); ok(!!c4 && traf(I5).length===1,'modificado + nuevo → pregunta, aún no toca nada');
-    c4.querySelector('[data-testid=gic-confirm-skip]').click(); await new Promise(r=>setTimeout(r,300));
-    ok(traf(I5).length===2 && traf(I5).find(e=>e.numExp==='1').importe===66.5,'No aplicar → añade el nuevo, NO modifica el otro');
-    await _gicAutoScan(); ok(!document.querySelector('[data-gic-confirm]'),'no vuelve a preguntar sin volver a guardar');
-    files[lblOf(D5)].mtime=3000; await _gicAutoScan(); const c5=document.querySelector('[data-gic-confirm]'); ok(!!c5,'al volver a guardar → vuelve a preguntar la modificación');
-    c5.querySelector('[data-testid=gic-confirm-view]').click(); await new Promise(r=>setTimeout(r,300));
-    const md=document.querySelector('[data-testid=gic-diff-modal]'); const mt=md?md.innerText:'';
-    ok(!!md && /CAMBIA/.test(mt) && /PEPE LUIS/.test(mt) && /66,50/.test(mt) && /80,00/.test(mt),'Ver día → detalle marcado: PEPE LUIS importe 66,50 → 80,00');
-    ok(currentDate===I5,'Ver día → abre el día del cambio');
-    md.querySelector('[data-testid=gic-diff-apply]').click(); await new Promise(r=>setTimeout(r,300));
-    ok(traf(I5).length===2 && traf(I5).find(e=>e.numExp==='1').importe===80,'Aplicar → modificado a 80, sin duplicar');
-    reset(); const D3b=new Date(now.getFullYear(),now.getMonth(),now.getDate()-3);
-    files[lblOf(D3b)]={mtime:1000,csv:H+row(D3b,'TRES','DIAS','3Z','Renovación','Conducir','66,50','0','Efectivo')};
-    await _gicAutoScan(); ok(!document.querySelector('[data-gic-confirm]') && traf(isoOf(D3b)).length===1,'hace 3 días → sin confirmación'); }
-  // 16 · SINCRONIZACIÓN auto: el archivo manda (precio cambiado, revisión quitada, archivo borrado)
+  // 17 · SOLO el último archivo de la carpeta; los días anteriores se rellenan a mano
+  { const Dk=k=>new Date(now.getFullYear(),now.getMonth(),now.getDate()-k);
+    const one=(dt,n)=>H+row(dt,n,'X',n+'Z','Renovación','Conducir','66,50','0','Efectivo');
+    reset(); files[lblOf(Dk(1))]={mtime:1000,csv:one(Dk(1),'AYER')}; files[lblOf(Dk(2))]={mtime:1000,csv:one(Dk(2),'ANTEAYER')};
+    await _gicAutoScan(); ok(traf(isoOf(Dk(1))).length===1 && traf(isoOf(Dk(2))).length===0,'solo coge el último archivo (ayer); anteayer NO se importa solo');
+    reset(); files[lblOf(D0)]={mtime:1000,csv:one(D0,'HOY')}; files[lblOf(Dk(1))]={mtime:1000,csv:one(Dk(1),'AYER')};
+    await _gicAutoScan(); ok(traf(T).length===1 && traf(isoOf(Dk(1))).length===0,'con archivo de hoy y de ayer → solo hoy');
+    files[lblOf(Dk(1))]={mtime:2000,csv:one(Dk(1),'AYER')+one(Dk(1),'NUEVO')}; await _gicAutoScan(); ok(traf(isoOf(Dk(1))).length===0,'archivo de un día anterior modificado → no se toca (no es el último)');
+    reset(); files[lblOf(Dk(3))]={mtime:1000,csv:one(Dk(3),'VIERNES')};
+    await _gicAutoScan(); ok(traf(isoOf(Dk(3))).length===1,'lunes sin archivo de hoy: el último es el del viernes → entra en el viernes');
+    reset(); files[lblOf(Dk(15))]={mtime:1000,csv:one(Dk(15),'VIEJO')};
+    await _gicAutoScan(); ok(traf(isoOf(Dk(15))).length===0,'archivo de hace 15 días → no se toca'); }
+  // 16 · NUNCA modifica ni borra: solo añade clientes nuevos del último archivo
   const RP=(n,g,imp,fp)=>`${txtOf(D0)};47853454E;MARC;BRUGULAT;LOPEZ;${n};Renovación;${g};${imp};${fp||'E'};${imp};0;${fp||'E'}\n`;
   const _ent=n=>traf(T).find(e=>e.numExp===String(n));
   reset(); files[lblOf(D0)]={mtime:1000,csv:HN+RP(5725,'Conducir','66,5')+RP(5726,'Conducir','66,5')+RP(174,'Marina','40')};
-  await _gicAutoScan(); ok(traf(T).length===3,'sync: 3 expedientes → 3');
-  const idKeep=_ent(5725).id;
-  files[lblOf(D0)]={mtime:2000,csv:HN+RP(5725,'Conducir','70')+RP(5726,'Conducir','66,5')+RP(174,'Marina','40')};
-  await _gicAutoScan(); ok(traf(T).length===3 && _ent(5725).importe===70 && _ent(5725).id===idKeep,'sync: precio cambiado en el archivo → se corrige la misma ficha (70), sin duplicar');
-  _ent(5726).importe=50; saveState();
-  files[lblOf(D0)]={mtime:3000,csv:HN+RP(5725,'Conducir','70')+RP(5726,'Conducir','50')+RP(174,'Marina','40')};
-  await _gicAutoScan(); ok(_ent(5726).importe===50 && traf(T).length===3,'sync: corregido a mano igual que el archivo → no cambia nada');
-  _ent(174).importe=35; saveState();
-  files[lblOf(D0)]={mtime:4000,csv:HN+RP(5725,'Conducir','70')+RP(5726,'Conducir','50')+RP(174,'Marina','40')};
-  await _gicAutoScan(); ok(_ent(174).importe===40,'sync: a mano distinto del archivo → manda el archivo (40)');
-  files[lblOf(D0)]={mtime:5000,csv:HN+RP(5725,'Conducir','70','T')+RP(5726,'Conducir','50')+RP(174,'Marina','40')};
-  await _gicAutoScan(); ok(_ent(5725).fp==='T','sync: forma de pago cambiada en el archivo → se corrige');
-  files[lblOf(D0)]={mtime:6000,csv:HN+RP(5725,'Conducir','70','T')+RP(174,'Marina','40')};
-  await _gicAutoScan(); ok(traf(T).length===2 && !_ent(5726),'sync: revisión quitada del archivo → desaparece del programa');
-  files[lblOf(D0)]={mtime:7000,csv:HN+RP(5725,'Conducir','70','T')+RP(5726,'Conducir','50')+RP(174,'Marina','40')};
-  await _gicAutoScan(); ok(traf(T).length===3 && _ent(5726),'sync: si se vuelve a poner en el archivo → vuelve a entrar');
+  await _gicAutoScan(); ok(traf(T).length===3,'3 expedientes → 3');
+  files[lblOf(D0)]={mtime:2000,csv:HN+RP(5725,'Conducir','70','T')+RP(5726,'Conducir','66,5')+RP(174,'Marina','40')};
+  await _gicAutoScan(); ok(traf(T).length===3 && _ent(5725).importe===66.5 && _ent(5725).fp==='E','precio / forma de pago cambiados en el archivo → NO se tocan ni se duplican');
+  _ent(5726).importe=50; saveState(); files[lblOf(D0)].mtime=3000;
+  await _gicAutoScan(); ok(_ent(5726).importe===50,'lo corregido a mano se respeta');
+  files[lblOf(D0)]={mtime:4000,csv:HN+RP(5725,'Conducir','70','T')+RP(174,'Marina','40')};
+  await _gicAutoScan(); ok(traf(T).length===3 && !!_ent(5726),'revisión quitada del archivo → se queda en el programa');
+  files[lblOf(D0)]={mtime:5000,csv:HN+RP(5725,'Conducir','70','T')+RP(174,'Marina','40')+RP(9001,'Conducir','66,5')};
+  const _sum0=traf(T).reduce((t,e)=>t+e.importe,0);
+  await _gicAutoScan(); ok(traf(T).length===4 && !!_ent(9001) && r2(traf(T).reduce((t,e)=>t+e.importe,0))===r2(_sum0+66.5),'persona nueva → se añade sola y el total sube solo su importe');
   state.byDate[T]=(state.byDate[T]||[]).filter(e=>e.numExp!=='174'); saveState();
-  files[lblOf(D0)].mtime=8000; await _gicAutoScan(); ok(!_ent(174) && traf(T).length===2,'sync: borrada a mano y sigue en el archivo → no vuelve');
-  (state.byDate[T]).push({id:'man1',kind:'TRAF',tipo:'Renovación',grupo:'Conducir',nombre:'MANUAL X',importe:30,tasa:0,fp:'E'}); saveState();
-  files[lblOf(D0)]={mtime:9000,csv:HN+RP(5725,'Conducir','70','T')};
-  await _gicAutoScan(); ok(traf(T).some(e=>e.id==='man1'),'sync: nunca borra fichas metidas a mano (no del archivo)');
-  ok(!_ent(5726),'sync: quitada del archivo (5726) → fuera');
-  const before=traf(T).length; files[lblOf(D0)]={mtime:10000,csv:HN};
-  await _gicAutoScan(); ok(traf(T).length===before,'sync: archivo vacío o ilegible → no borra nada');
-  delete files[lblOf(D0)]; await _gicAutoScan(); ok(traf(T).length===before,'sync: archivo borrado de la carpeta → no borra nada');
-  // sin nº de expediente: precio cambiado → se sustituye, no se duplica
+  files[lblOf(D0)]={mtime:6000,csv:HN+RP(5725,'Conducir','70','T')+RP(174,'Marina','45')+RP(9001,'Conducir','66,5')};
+  await _gicAutoScan(); ok(!_ent(174),'borrada a mano (aunque cambie su precio en el archivo) → no vuelve');
+  const before=traf(T).length; files[lblOf(D0)]={mtime:7000,csv:HN};
+  await _gicAutoScan(); ok(traf(T).length===before,'archivo vacío o ilegible → no borra nada');
+  delete files[lblOf(D0)]; await _gicAutoScan(); ok(traf(T).length===before,'archivo borrado de la carpeta → no borra nada');
+  // sin nº de expediente: precio cambiado → ni se duplica ni se modifica; persona nueva sí entra
   reset(); files[lblOf(D0)]={mtime:1000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')+row(D0,'JUAN','PEREZ','2J','Renovación','Conducir','51,00','0','Efectivo')};
   await _gicAutoScan();
-  files[lblOf(D0)]={mtime:2000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','70,00','0','Efectivo')+row(D0,'JUAN','PEREZ','2J','Renovación','Conducir','51,00','0','Efectivo')};
-  await _gicAutoScan(); ok(traf(T).length===2 && traf(T).find(e=>/ANA/.test(e.nombre)).importe===70,'sync sin expediente: precio cambiado → 2 fichas, ANA a 70');
-  // devolución hecha: la ficha no se borra aunque desaparezca del archivo
-  reset(); files[lblOf(D0)]={mtime:1000,csv:HN+RP(5725,'Conducir','66,5')+RP(5726,'Conducir','66,5')};
-  await _gicAutoScan(); _ent(5726)._refunds=[{amount:10}]; saveState();
-  files[lblOf(D0)]={mtime:2000,csv:HN+RP(5725,'Conducir','66,5')};
-  await _gicAutoScan(); ok(!!_ent(5726),'sync: ficha con devolución hecha no se borra');
+  files[lblOf(D0)]={mtime:2000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','70,00','0','Efectivo')+row(D0,'JUAN','PEREZ','2J','Renovación','Conducir','51,00','0','Efectivo')+row(D0,'LUIS','ROS','3L','Renovación','Conducir','40,00','0','Efectivo')};
+  await _gicAutoScan(); ok(traf(T).length===3 && traf(T).find(e=>/ANA/.test(e.nombre)).importe===66.5 && traf(T).some(e=>/LUIS/.test(e.nombre)),'sin expediente: ANA cambiada → sigue a 66,50 sin duplicar; LUIS nuevo entra');
+  // devolución hecha: reimportar no duplica
+  reset(); files[lblOf(D0)]={mtime:1000,csv:HN+RP(5725,'Conducir','66,5')};
+  await _gicAutoScan(); _ent(5725).importe=46.5; _ent(5725)._refunds=[{kind:'importe',amount:20}]; saveState();
+  files[lblOf(D0)].mtime=2000; await _gicAutoScan(); ok(traf(T).length===1 && _ent(5725).importe===46.5,'ficha con devolución: reimportar no duplica ni cambia el importe');
   // 13 · Empresa 2 abierta → no importa
   reset(); files[lblOf(D0)]={mtime:1000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
   const prevC=currentCompany; currentCompany='cempla'; calls.length=0; await _gicAutoScan(); currentCompany=prevC;

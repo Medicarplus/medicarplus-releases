@@ -5701,8 +5701,8 @@ $('#fileInput').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{
 function parseCSV(text){const out=[];let row=[],cell='',inQ=false;for(let i=0;i<text.length;i++){const c=text[i];if(inQ){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else inQ=false}else cell+=c}else{if(c==='"')inQ=true;else if(c===';'){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(c==='\r'){}else cell+=c}}if(cell.length||row.length){row.push(cell);out.push(row)}return out.filter(r=>r.some(x=>x&&x.trim()!==''))}
 // 📥 Dic 2026 · Importación AUTOMÁTICA del CSV de GIC (solo escritorio · Empresa 1).
 //   Busca en la última carpeta desde la que se importó un archivo llamado exactamente
-//   DD-MM-AAAA (.csv/.xlsx/.xls) de hoy y de los 14 días anteriores (fines de semana, puentes, vacaciones).
-//   · Solo importa filas de esa fecha · solo añade clientes nuevos (nunca borra nada).
+//   DD-MM-AAAA (.csv/.xlsx/.xls) y coge SOLO el más reciente (hoy o hasta 14 días atrás).
+//   · Solo importa filas de esa fecha · solo AÑADE clientes nuevos: nunca modifica precios ni borra nada.
 //   · Si el usuario borra una entrada importada, no vuelve a entrar (se recuerdan las filas ya importadas).
 //   · «Rechazar» quita lo importado automáticamente de ese archivo y no lo vuelve a intentar.
 const GIC_AUTO_KEY='caja.gic.auto.v1';
@@ -5722,107 +5722,47 @@ async function _gicAutoScan(manual){
   if(!(window.appInfo && typeof window.appInfo.findGicFile==='function')) return;
   if(currentCompany!=='trafic') return;
   const dir=localStorage.getItem('caja.gic.dir'); if(!dir) return;
-  _gicBusy=true; let found=0, waiting=0, rejected=0;
+  _gicBusy=true; let found=0, waiting=0, rejected=0, latest='';
   try{
     const map=_gicLoad(); const now=new Date();
-    for(let back=GIC_DAYS_BACK; back>=0; back--){
+    // Solo el ÚLTIMO archivo de la carpeta (el de fecha más reciente, de hoy hacia atrás hasta 14 días).
+    // Los días anteriores sin importar se rellenan a mano. Nunca modifica ni quita: solo añade clientes nuevos.
+    for(let back=0; back<=GIC_DAYS_BACK; back++){
       const d=new Date(now.getFullYear(), now.getMonth(), now.getDate()-back);
       const p=n=>String(n).padStart(2,'0');
       const iso=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`, label=`${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}`;
-      const rec=map[iso]||{};
-      if(rec.rejected){ if(back===0) rejected++; continue; }
       const res=await window.appInfo.findGicFile(dir, label);
       if(!res || !res.ok) continue;
-      if(rec.mtime===res.mtime && rec.size===res.size){ if(manual && back===0) toast(`📥 ${res.name} ya revisado · sin cambios desde la última vez`, 5000); found++; continue; }   // sin cambios desde la última vez
-      if(Date.now() - (+res.mtime||0) < 20000){ waiting++; continue; }            // GIC aún lo está guardando: se lee en la próxima pasada
-      const rows=_gicDecodeRows(res.name, res.b64);
-      // 📅 Archivo de hace MÁS de 3 días: si va a MODIFICAR o QUITAR fichas, se pide confirmación indicando el día (añadir nuevas no pregunta)
-      if(back>GIC_CONFIRM_AFTER && rows && rows.length){
-        if(rec.declined===res.mtime+'|'+res.size){ found++; continue; }   // ya dijiste «No aplicar» a esta versión del archivo
-        if(document.querySelector(`[data-gic-confirm="${iso}"]`)){ found++; continue; }
-        const dry=await importTrafficRows(rows,{auto:true, sync:true, dry:true, onlyDate:iso, knownSigs:(rec.sigs||[]), knownExps:(rec.exps||[])});
-        if(dry && (dry.updated||dry.removed)){ _gicConfirm(iso, res, rows, dry); found++; continue; }
-      }
-      await _gicApply(iso, res, rows, manual || back===0);
-      found++;
+      const rec=map[iso]||{};
+      found++; latest=res.name;
+      if(rec.rejected){ rejected++; break; }
+      if(rec.mtime===res.mtime && rec.size===res.size){ if(manual) toast(`📥 ${res.name} ya revisado · sin cambios desde la última vez`, 5000); break; }
+      if(Date.now() - (+res.mtime||0) < 20000){ waiting++; break; }            // GIC aún lo está guardando: se lee en la próxima pasada
+      await _gicApply(iso, res, _gicDecodeRows(res.name, res.b64), manual);
+      break;
     }
   }catch(err){ console.warn('[gic-auto]', err); }
   finally{ _gicBusy=false; }
-  if(manual && !found){
-    const p=n=>String(n).padStart(2,'0'), d=new Date(), lbl=`${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}`;
-    toast(waiting?'📥 El archivo se acaba de guardar · se importará en unos segundos':(rejected?`📥 ${lbl} fue rechazado · impórtalo a mano`:`📥 No hay ningún archivo «${lbl}» en la carpeta ${dir}`), 6500);
-    if(waiting) setTimeout(()=>{ try{ _gicAutoScan(); }catch(_){} }, 22000);
-  }
+  if(waiting){ if(manual) toast(`📥 ${latest} se acaba de guardar · se importará en unos segundos`, 6500); setTimeout(()=>{ try{ _gicAutoScan(); }catch(_){} }, 22000); }
+  else if(manual && rejected) toast(`📥 ${latest} fue rechazado · impórtalo a mano`, 6500);
+  else if(manual && !found) toast(`📥 No hay ningún archivo con fecha (DD-MM-AAAA) de los últimos ${GIC_DAYS_BACK} días en la carpeta ${dir}`, 6500);
   _gicStatus();
 }
-const GIC_CONFIRM_AFTER=3;
-async function _gicApply(iso, res, rows, say, addOnly){
+async function _gicApply(iso, res, rows, say){
   if(currentCompany!=='trafic') return null;
   const map=_gicLoad(); const rec=map[iso]||{};
   let out=null;
-  if(rows && rows.length) out=await importTrafficRows(rows,{auto:true, sync:true, addOnly:!!addOnly, onlyDate:iso, knownSigs:(rec.sigs||[]), knownExps:(rec.exps||[])});
-  // Lo que hay AHORA en el archivo (si no se pudo leer nada, se conserva lo anterior y no se toca el programa)
-  // Si solo se añadió (cambios no aceptados), se conserva lo anterior para volver a proponerlos la próxima vez
-  const sigs=(out&&!addOnly)?out.sigs:(rec.sigs||[]), exps=out?(addOnly?[...new Set([...(rec.exps||[]),...out.exps])]:out.exps):(rec.exps||[]);
+  if(rows && rows.length) out=await importTrafficRows(rows,{auto:true, onlyDate:iso, knownSigs:(rec.sigs||[]), knownExps:(rec.exps||[])});
+  // Se recuerda todo lo visto alguna vez en el archivo (para no volver a meter lo que borres a mano)
+  const _cnt=a=>{const m=new Map();(a||[]).forEach(x=>m.set(x,(m.get(x)||0)+1));return m};
+  const _old=_cnt(rec.sigs), _new=_cnt(out&&out.sigs); const sigs=[];
+  new Set([..._old.keys(),..._new.keys()]).forEach(k=>{ const n=Math.max(_old.get(k)||0,_new.get(k)||0); for(let i=0;i<n;i++) sigs.push(k); });
+  const exps=[...new Set([...(rec.exps||[]), ...((out&&out.exps)||[])])];
   map[iso]=Object.assign({}, rec, {file:res.name, mtime:res.mtime, size:res.size, sigs, exps, ids:[...(rec.ids||[]), ...((out&&out.ids)||[])], at:Date.now()});
-  if(addOnly) map[iso].declined=res.mtime+'|'+res.size; else delete map[iso].declined;
   _gicSave(map);
-  if(out && (out.added>0||out.updated>0||out.removed>0)) _gicNotice(iso, res.name, out.added, out.updated, out.removed);
-  else if(say) toast(`📥 ${res.name} revisado · ${rows&&rows.length?'sin cambios (todo coincide con el programa)':'no se han podido leer clientes del archivo'}`, 6000);
+  if(out && out.added>0) _gicNotice(iso, res.name, out.added);
+  else if(say) toast(`📥 ${res.name} revisado · ${rows&&rows.length?'no hay clientes nuevos (los cambios de precio se hacen a mano)':'no se han podido leer clientes del archivo'}`, 6500);
   return out;
-}
-function _gicConfirm(iso, res, rows, dry){
-  const dt=new Date(iso+'T12:00:00');
-  const dLabel=dt.toLocaleDateString('es-ES',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
-  const what=[dry.added?`${dry.added} entrada(s) nueva(s)`:'',dry.updated?`${dry.updated} corregida(s) según el archivo`:'',dry.removed?`${dry.removed} quitada(s) (ya no están en el archivo)`:''].filter(Boolean).join(' · ');
-  const _stack=document.querySelectorAll('[data-testid="gic-auto-notice"],[data-gic-confirm]').length;
-  const el=document.createElement('div'); el.setAttribute('data-gic-confirm',iso); el.setAttribute('data-testid','gic-auto-confirm');
-  el.style.cssText=`position:fixed;right:20px;bottom:${20+_stack*150}px;z-index:100051;max-width:420px;background:#0f172a;border:2px solid #f5b301;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.55);color:#e2e8f0;font-size:13px;line-height:1.45`;
-  el.innerHTML=`<div style="font-weight:800;color:#f5b301;margin-bottom:4px">⚠ Cambio en un día antiguo</div>
-    <div>El archivo <b>${escapeHtml(res.name)}</b> ha cambiado. Se modificaría el día <b data-testid="gic-confirm-day" style="color:#f5b301">${escapeHtml(dLabel)}</b>:</div>
-    <div style="margin-top:4px">${escapeHtml(what)}.</div>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <button class="btn" data-testid="gic-confirm-apply" style="flex:1;background:#166534;border-color:#166534;color:#fff;font-weight:700">Aplicar cambios</button>
-      <button class="btn" data-testid="gic-confirm-view" style="flex:0 0 auto">Ver día</button>
-      <button class="btn" data-testid="gic-confirm-skip" style="flex:1;background:#7f1d1d;border-color:#7f1d1d;color:#fff;font-weight:700">No aplicar</button>
-    </div>`;
-  document.body.appendChild(el);
-  el.querySelector('[data-testid="gic-confirm-view"]').onclick=()=>{ if(currentCompany==='trafic') setDate(iso); _gicDiffView(el, iso, dLabel, res, dry); };
-  el.querySelector('[data-testid="gic-confirm-apply"]').onclick=async()=>{ if(currentCompany!=='trafic'){ toast('Cambia a Empresa 1 para aplicar el archivo'); return; } el.remove(); await _gicApply(iso, res, rows, true); };
-  el.querySelector('[data-testid="gic-confirm-skip"]').onclick=async()=>{
-    if(currentCompany!=='trafic'){ toast('Cambia a Empresa 1 para decidir sobre el archivo'); return; }
-    el.remove(); let nAdd=0;
-    if(dry.added){ const o=await _gicApply(iso, res, rows, false, true); nAdd=(o&&o.added)||0; }
-    else { const map=_gicLoad(); map[iso]=Object.assign({}, map[iso]||{}, {declined:res.mtime+'|'+res.size}); _gicSave(map); }
-    toast(`No se ha modificado ninguna ficha del ${dLabel}${nAdd?` (sí se han añadido las ${nAdd} nueva(s))`:''}. Si vuelves a guardar el archivo, te lo preguntará otra vez.`, 7000); };
-}
-// 🔍 Detalle de lo que cambiaría (antes → después) con los mismos botones Aplicar / No aplicar
-function _gicDiffView(notice, iso, dLabel, res, dry){
-  document.querySelectorAll('[data-testid="gic-diff-modal"]').forEach(x=>x.closest('.modal-back').remove());
-  const d=dry.det||{upd:[],rem:[],add:[]};
-  const LBL={importe:'Importe',tasa:'Tasa DGT',tipo:'Concepto',grupo:'Grupo',nombre:'Nombre',dni:'DNI',fp:'F. pago',fpTasa:'F. pago tasa'};
-  const FP={E:'Efectivo',T:'Tarjeta',B:'Bizum',X:'Transferencia'};
-  const v=(k,x)=>(k==='importe'||k==='tasa')?fmt(+x||0):(k==='fp'||k==='fpTasa')?(FP[x]||x||'—'):escapeHtml(String(x??'—'));
-  const exp=n=>n?`<span style="color:#94a3b8;font-size:11px"> · nº ${escapeHtml(n)}</span>`:'';
-  const upd=d.upd.map((u,i)=>`<tr data-testid="gic-diff-upd-${i}" style="background:rgba(245,179,1,.10)"><td><span class="tag" style="background:#92400e;color:#fde68a">✏️ CAMBIA</span></td><td><b>${escapeHtml(u.nombre)}</b>${exp(u.numExp)}</td><td>${u.diffs.map(([k,a,b])=>`${LBL[k]||k}: <s style="color:#fca5a5">${v(k,a)}</s> → <b style="color:#86efac">${v(k,b)}</b>`).join('<br>')}</td></tr>`).join('');
-  const rem=d.rem.map((x,i)=>`<tr data-testid="gic-diff-rem-${i}" style="background:rgba(239,68,68,.10)"><td><span class="tag" style="background:#7f1d1d;color:#fecaca">🗑 SE QUITA</span></td><td><b>${escapeHtml(x.nombre)}</b>${exp(x.numExp)}</td><td>${escapeHtml(x.tipo||'')} · ${escapeHtml(x.grupo||'-')} · ${fmt(+x.importe||0)} · ya no está en el archivo</td></tr>`).join('');
-  const add=d.add.map((x,i)=>`<tr data-testid="gic-diff-add-${i}" style="background:rgba(34,197,94,.08)"><td><span class="tag" style="background:#166534;color:#bbf7d0">➕ NUEVA</span></td><td><b>${escapeHtml(x.nombre)}</b>${exp(x.numExp)}</td><td>${escapeHtml(x.tipo||'')} · ${escapeHtml(x.grupo||'-')} · ${fmt(+x.importe||0)}</td></tr>`).join('');
-  const back=document.createElement('div'); back.className='modal-back'; back.style.zIndex='100060';
-  back.innerHTML=`<div class="modal" data-testid="gic-diff-modal" style="max-width:860px;width:94vw;max-height:84vh;display:flex;flex-direction:column">
-    <h3 style="color:#f5b301;margin:0 0 4px">⚠ Cambios del archivo ${escapeHtml(res.name)}</h3>
-    <div class="small" style="color:#94a3b8;margin-bottom:10px">Día <b style="color:#f5b301">${escapeHtml(dLabel)}</b> · revisa lo que cambiaría antes de aceptar. Detrás tienes el día abierto.</div>
-    <div style="overflow:auto;flex:1"><table style="width:100%"><thead><tr><th style="width:120px"></th><th>Cliente</th><th>Qué cambia</th></tr></thead><tbody>${upd}${rem}${add}</tbody></table></div>
-    <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
-      <button class="ghost" data-testid="gic-diff-close">Cerrar</button>
-      <button class="btn" data-testid="gic-diff-skip" style="background:#7f1d1d;border-color:#7f1d1d;color:#fff;font-weight:700">No aplicar</button>
-      <button class="btn" data-testid="gic-diff-apply" style="background:#166534;border-color:#166534;color:#fff;font-weight:700">Aplicar cambios</button>
-    </div></div>`;
-  document.body.appendChild(back);
-  const close=()=>back.remove();
-  back.querySelector('[data-testid="gic-diff-close"]').onclick=close;
-  back.onclick=e=>{ if(e.target===back) close(); };
-  back.querySelector('[data-testid="gic-diff-apply"]').onclick=()=>{ close(); const b=notice.querySelector('[data-testid="gic-confirm-apply"]'); if(b) b.click(); };
-  back.querySelector('[data-testid="gic-diff-skip"]').onclick=()=>{ close(); const b=notice.querySelector('[data-testid="gic-confirm-skip"]'); if(b) b.click(); };
 }
 function _gicStatus(){
   const el=document.getElementById('gicAutoStatus'); if(!el) return;
@@ -5831,17 +5771,17 @@ function _gicStatus(){
   const dir=localStorage.getItem('caja.gic.dir');
   const short=dir?dir.split(/[\\/]/).filter(Boolean).slice(-1)[0]:'';
   el.innerHTML=dir?`📥 Auto GIC: <b style="color:#e2e8f0">${escapeHtml(short)}</b> <button type="button" class="btn" data-testid="gic-scan-now" style="padding:3px 9px;font-size:11px">Buscar ahora</button>`:`📥 Auto GIC: importa una vez a mano para elegir la carpeta`;
-  el.title=dir?('Busca los archivos con fecha (DD-MM-AAAA) de hoy y de los '+GIC_DAYS_BACK+' días anteriores en: '+dir+' · al abrir y cada 5 minutos'):'La carpeta se recuerda la primera vez que importas un CSV a mano';
+  el.title=dir?('Coge el último archivo con fecha (DD-MM-AAAA) en: '+dir+' y añade solo clientes nuevos · al abrir y cada 5 minutos'):'La carpeta se recuerda la primera vez que importas un CSV a mano';
   const b=el.querySelector('[data-testid=gic-scan-now]'); if(b) b.onclick=()=>_gicAutoScan(true);
 }
-function _gicNotice(iso, file, added, updated, removed){
+function _gicNotice(iso, file, added){
   // Un aviso por día (si el lunes entran viernes y sábado, se ven los dos, uno encima del otro)
   document.querySelectorAll(`[data-gic-iso="${iso}"]`).forEach(x=>x.remove());
   const _stack=document.querySelectorAll('[data-testid="gic-auto-notice"]').length;
   const el=document.createElement('div'); el.setAttribute('data-testid','gic-auto-notice'); el.setAttribute('data-gic-iso',iso);
   el.style.cssText=`position:fixed;right:20px;bottom:${20+_stack*150}px;z-index:100050;`+'max-width:400px;background:#0f172a;border:2px solid #22c55e;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.55);color:#e2e8f0;font-size:13px;line-height:1.45';
   el.innerHTML=`<div style="font-weight:800;color:#22c55e;margin-bottom:4px">📥 Importado automáticamente</div>
-    <div><b>${escapeHtml(file)}</b> · día <b>${iso.split('-').reverse().join('/')}</b>: ${[added?`${added} entrada(s) nueva(s)`:'',updated?`${updated} corregida(s) según el archivo`:'',removed?`${removed} quitada(s) (ya no están en el archivo)`:''].filter(Boolean).join(' · ')}.</div>
+    <div><b>${escapeHtml(file)}</b> · día <b>${iso.split('-').reverse().join('/')}</b>: ${added} entrada(s) nueva(s).</div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="btn" data-testid="gic-auto-view" style="flex:1;background:#166534;border-color:#166534;color:#fff;font-weight:700">Ver día</button>
       <button class="btn" data-testid="gic-auto-reject" style="flex:1;background:#7f1d1d;border-color:#7f1d1d;color:#fff;font-weight:700">Rechazar</button>
@@ -5851,7 +5791,7 @@ function _gicNotice(iso, file, added, updated, removed){
   el.querySelector('[data-testid="gic-auto-ok"]').onclick=()=>el.remove();
   el.querySelector('[data-testid="gic-auto-view"]').onclick=()=>{ el.remove(); if(currentCompany==='trafic') setDate(iso); };
   el.querySelector('[data-testid="gic-auto-reject"]').onclick=()=>{
-    if(!confirm(`¿Rechazar la importación automática de ${file}?\n\nSe quitarán las entradas NUEVAS que se importaron solas de este archivo y no se volverá a importar automáticamente (las correcciones de precio ya hechas se mantienen). Podrás importarlo a mano como siempre.`)) return;
+    if(!confirm(`¿Rechazar la importación automática de ${file}?\n\nSe quitarán las entradas NUEVAS que se importaron solas de este archivo y no se volverá a importar automáticamente. Podrás importarlo a mano como siempre.`)) return;
     const map=_gicLoad(); const rec=map[iso]||{}; const ids=new Set(rec.ids||[]);
     if(currentCompany==='trafic' && ids.size){ state.byDate[iso]=(state.byDate[iso]||[]).filter(e=>!ids.has(e.id)); saveState(); render(); }
     map[iso]=Object.assign({}, rec, {rejected:true, ids:[]}); _gicSave(map);
@@ -5935,39 +5875,26 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
   const normFp=v=>{const s=String(v||'').trim().toUpperCase();if(!s)return 'E';if(/^TAR/.test(s)||s==='T')return 'T';if(/^BIZ/.test(s)||s==='B')return 'B';if(/^TRA/.test(s)||s==='X')return 'X';if(/^EFE/.test(s)||s==='E')return 'E';return s[0]||'E'};
   data.forEach(r=>{const fechaRaw=String(r[iFecha]||'').trim();if(!fechaRaw)return;const m=fechaRaw.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);if(!m)return;let[_,d,mo,y]=m;if(y.length===2)y='20'+y;const iso=`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`;if(opts.onlyDate&&iso!==opts.onlyDate)return;const nombre=[String(r[iNombre]||'').trim(),String(r[iAp1]||'').trim(),String(r[iAp2]||'').trim()].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()||'(sin nombre)';const fpVal=iFp>=0?normFp(r[iFp]):'E';const fpTasaVal=iFpTasa>=0?normFp(r[iFpTasa]):fpVal;let tipoRaw=String(r[iTipo]||'').trim()||'Otro';if(iCateg>=0){const cat=String(r[iCateg]||'').trim();if(cat&&!tipoRaw.toLowerCase().includes(cat.toLowerCase()))tipoRaw=tipoRaw+', '+cat;}const e={id:uid(),kind:'TRAF',_csv:true,tipo:tipoRaw,grupo:String(r[iGrupo]||'').trim()||'-',nombre,dni:iDni>=0?String(r[iDni]||'').trim():'',importe:num(r[iImporte]),descuento:0,tasa:iTasas.length?iTasas.reduce((s,i)=>s+num(r[i]),0):0,fp:fpVal,fpTasa:fpTasaVal,retorno:false};if(iNumExp>=0){const _n=String(r[iNumExp]||'').trim();if(_n)e.numExp=_n}if(e.importe===0&&e.tasa===0&&!nombre)return;(grouped[iso]||=[]).push(e);total++;dates.add(iso)});
   if(!total){_say('No se han encontrado filas válidas');return}
-  let added=0,skipped=0,backfilled=0,updated=0,removed=0;const _ids=[],_sigs=[],_exps=[];const _known=new Map();if(opts.knownSigs)for(const k of opts.knownSigs)_known.set(k,(_known.get(k)||0)+1);
-  const _sync=!!opts.sync, _knownExp=new Set(opts.knownExps||[]);
+  let added=0,skipped=0,backfilled=0;const _ids=[],_sigs=[],_exps=[];const _known=new Map();if(opts.knownSigs)for(const k of opts.knownSigs)_known.set(k,(_known.get(k)||0)+1);
+  const _knownExp=new Set(opts.knownExps||[]);
   const _sigOf=x=>[x.nombre,x.tipo,x.grupo,x.importe,x.tasa,x.dni,x.numExp||''].join('|');
-  // 🔄 Sincronización (auto-import): el archivo manda. Solo se comparan las columnas que el archivo trae.
-  const _det={upd:[],rem:[],add:[]};
-  // Devoluciones ya hechas sobre una ficha: rebajaron su importe/tasa → se descuentan del valor del archivo para comparar
+  // Devoluciones ya hechas sobre una ficha rebajaron su importe/tasa → se suman para reconocerla como la misma
   const _refSum=(x,imp)=>(x._refunds||[]).reduce((t,r)=>t+(((r.kind==='importe')===imp)?(+r.amount||0):0),0);
   const _r2=v=>Math.max(0,Math.round(v*100)/100);
-  const _applyFile=(x,e)=>{if(opts.addOnly)return false;const f=['importe','tipo','nombre'];if(iGrupo>=0)f.push('grupo');if(iTasas.length)f.push('tasa');if(iDni>=0&&e.dni)f.push('dni');if(iFp>=0)f.push('fp','fpTasa');const diffs=[];const nm=x.nombre;
-    const want={};for(const k of f)want[k]=e[k];
-    if(x._refunds&&x._refunds.length){want.importe=_r2(e.importe-_refSum(x,true));if('tasa' in want)want.tasa=_r2(e.tasa-_refSum(x,false))}
-    for(const k of f){if(x[k]!==want[k]){diffs.push([k,x[k],want[k]]);x[k]=want[k]}}
-    if(x._importeOrig!=null&&x._importeOrig!==e.importe)x._importeOrig=e.importe;
-    if(diffs.length)_det.upd.push({nombre:nm,numExp:x.numExp,diffs});return diffs.length>0};
-  for(const[date,arr]of Object.entries(grouped)){const list=opts.dry?JSON.parse(JSON.stringify(entriesOf(date))):entriesOf(date);const _used=new Set();for(const e of arr){const _sig=_sigOf(e);_sigs.push(_sig);if(e.numExp)_exps.push(e.numExp);const _same=x=>{if(!x._csv)return false;if(x.numExp&&e.numExp)return x.numExp===e.numExp;/* nº de expediente = prueba de que es la misma revisión */const _rf=x._refunds&&x._refunds.length;return !_used.has(x)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&(_rf?(_r2(x.importe+_refSum(x,true))===e.importe&&_r2(x.tasa+_refSum(x,false))===e.tasa):(x.importe===e.importe&&x.tasa===e.tasa))};
-      if(_sync&&e.numExp){const ex=list.find(x=>x._csv&&x.numExp===e.numExp);
-        if(ex){_used.add(ex);if((_known.get(_sig)||0)>0)_known.set(_sig,_known.get(_sig)-1);if(_applyFile(ex,e))updated++;else skipped++;continue}
-        if(_knownExp.has(e.numExp)){skipped++;continue}   // ya estaba en el archivo y lo borraste a mano: no se vuelve a meter
-      }
+  for(const[date,arr]of Object.entries(grouped)){const list=entriesOf(date);const _used=new Set();const _later=[];
+    const _add=e=>{list.push(e);_used.add(e);_ids.push(e.id);added++};
+    for(const e of arr){const _sig=_sigOf(e);_sigs.push(_sig);if(e.numExp)_exps.push(e.numExp);const _same=x=>{if(!x._csv)return false;if(x.numExp&&e.numExp)return x.numExp===e.numExp;/* nº de expediente = prueba de que es la misma revisión */const _rf=x._refunds&&x._refunds.length;return !_used.has(x)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&(_rf?(_r2(x.importe+_refSum(x,true))===e.importe&&_r2(x.tasa+_refSum(x,false))===e.tasa):(x.importe===e.importe&&x.tasa===e.tasa))};
+      if(e.numExp&&_knownExp.has(e.numExp)&&!list.some(x=>x._csv&&x.numExp===e.numExp)){skipped++;continue}   // ya se importó y lo borraste a mano: no vuelve
       if((_known.get(_sig)||0)>0){_known.set(_sig,_known.get(_sig)-1);const _k=list.find(_same);if(_k)_used.add(_k);skipped++;continue}
-      // Duplicado = una entrada YA existente de un CSV igual en todo. Cada entrada existente solo «tapa» UNA fila:
-      // si el archivo trae 2 filas idénticas (misma persona, 2 revisiones iguales), entran las 2.
-      const dup=list.find(_same);if(dup){_used.add(dup);if(e.numExp&&!dup.numExp)dup.numExp=e.numExp;if(e.dni&&!dup.dni){dup.dni=e.dni;backfilled++}skipped++;continue}if(opts.addOnly&&!e.numExp){skipped++;continue}/* sin nº expediente no se sabe si es nueva o modificada */list.push(e);_det.add.push(e);_used.add(e);_ids.push(e.id);added++}
-    if(_sync&&arr.length&&!opts.addOnly){
-      // Revisiones que estaban en el archivo y ya no están → se quitan del programa (si no tienen devoluciones hechas)
-      const fileExps=new Set(arr.map(e=>e.numExp).filter(Boolean));
-      const gone=new Set();
-      list.forEach(x=>{if(x._csv&&!_used.has(x)&&x.numExp&&_knownExp.has(x.numExp)&&!fileExps.has(x.numExp)&&!(x._refunds&&x._refunds.length))gone.add(x)});
-      for(const[k,n]of _known){const nx=k.split('|').pop();if(nx||n<=0)continue;for(let i=0;i<n;i++){const x=list.find(y=>y._csv&&!y.numExp&&!_used.has(y)&&!gone.has(y)&&_sigOf(y)===k&&!(y._refunds&&y._refunds.length));if(x)gone.add(x)}}
-      gone.forEach(x=>_det.rem.push(x));
-      if(gone.size){const keep=list.filter(x=>!gone.has(x));list.length=0;list.push(...keep);removed+=gone.size}
-    }}
-  if(opts.dry) return {added, updated, removed, det:_det};   // simulación: no se ha tocado nada
+      // Duplicado = una entrada YA existente de un CSV igual (o con el mismo nº de expediente). Cada entrada existente solo «tapa» UNA fila:
+      // si el archivo trae 2 filas idénticas (misma persona, 2 revisiones iguales), entran las 2. Nunca se modifica la existente.
+      const dup=list.find(_same);if(dup){_used.add(dup);if(e.numExp&&!dup.numExp)dup.numExp=e.numExp;if(e.dni&&!dup.dni){dup.dni=e.dni;backfilled++}skipped++;continue}
+      if(opts.auto&&!e.numExp){_later.push(e);continue}
+      _add(e)}
+    // Auto · fila sin nº de expediente que no coincide: si en la lectura anterior había una fila de la misma persona/concepto/grupo
+    // que ya no está igual, es un PRECIO MODIFICADO en el archivo → no se toca (los cambios se hacen a mano). Si no, es nueva.
+    for(const e of _later){const pre=[e.nombre,e.tipo,e.grupo].join('|')+'|';let hit=null;for(const[k,n]of _known){if(n>0&&k.startsWith(pre)&&k.endsWith('|')){hit=k;break}}if(hit){_known.set(hit,_known.get(hit)-1);skipped++;continue}_add(e)}
+  }
   saveState();const first=[...dates].sort()[0];if(opts.auto){render()}else if(first)setDate(first);else render();
   // 🤖 Auto-match assistència: per cada dia importat, quadra CSV amb cites del calendari
   let autoMsg='';
@@ -5977,7 +5904,7 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
       autoMsg = ` · 🤖 Cites auto-marcades: ${autoRes.ok} vinieron, ${autoRes.no} no vinieron`;
     }
   }catch(e){ console.warn('auto-mark failed', e); }
-  if(opts.auto) return {added, updated, removed, ids:_ids, sigs:_sigs, exps:_exps};
+  if(opts.auto) return {added, ids:_ids, sigs:_sigs, exps:_exps};
   toast(`✅ Importado: ${added} entrada(s)${skipped?`, ${skipped} duplicada(s) ignorada(s)`:''}${backfilled?`, 🪪 ${backfilled} DNI rellenado(s) en entradas antiguas`:''}${detectMsg}${autoMsg}`,5000)
 }
 // Helper: setting global "count zero" per computar 0€ com entrada o no (default: false)
