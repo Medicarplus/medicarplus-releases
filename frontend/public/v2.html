@@ -5851,7 +5851,7 @@ function _gicNotice(iso, file, added, updated, removed){
   el.querySelector('[data-testid="gic-auto-ok"]').onclick=()=>el.remove();
   el.querySelector('[data-testid="gic-auto-view"]').onclick=()=>{ el.remove(); if(currentCompany==='trafic') setDate(iso); };
   el.querySelector('[data-testid="gic-auto-reject"]').onclick=()=>{
-    if(!confirm(`¿Rechazar la importación automática de ${file}?\n\nSe quitarán las entradas que se importaron solas de este archivo y no se volverá a importar automáticamente. Podrás importarlo a mano como siempre.`)) return;
+    if(!confirm(`¿Rechazar la importación automática de ${file}?\n\nSe quitarán las entradas NUEVAS que se importaron solas de este archivo y no se volverá a importar automáticamente (las correcciones de precio ya hechas se mantienen). Podrás importarlo a mano como siempre.`)) return;
     const map=_gicLoad(); const rec=map[iso]||{}; const ids=new Set(rec.ids||[]);
     if(currentCompany==='trafic' && ids.size){ state.byDate[iso]=(state.byDate[iso]||[]).filter(e=>!ids.has(e.id)); saveState(); render(); }
     map[iso]=Object.assign({}, rec, {rejected:true, ids:[]}); _gicSave(map);
@@ -5867,7 +5867,7 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
   let iDni=-1;
   // 1r intent: header que contingui un keyword de DNI (case-insensitive, ja majúscules)
   for(let c=0;c<header.length;c++){
-    if(c===iNombre||c===iAp1||c===iAp2||c===iTipo||c===iGrupo||c===iFecha||c===iImporte)continue;
+    if(c===iNombre||c===iAp1||c===iAp2||c===iTipo||c===iGrupo||c===iFecha||c===iImporte||c===iNumExp)continue;
     const h=header[c]||'';
     if(DNI_KEYWORDS.some(k=>h.includes(k))){iDni=c;break}
   }
@@ -5875,7 +5875,7 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
   if(iDni<0&&rows.length>1){
     const dniRe=/^[XYZxyz]?\d{5,8}[A-Za-z]?$/;
     for(let c=0;c<header.length;c++){
-      if(c===iNombre||c===iAp1||c===iAp2||c===iTipo||c===iGrupo||c===iFecha||c===iImporte)continue;
+      if(c===iNombre||c===iAp1||c===iAp2||c===iTipo||c===iGrupo||c===iFecha||c===iImporte||c===iNumExp)continue;
       let matches=0,checked=0;
       for(let r=1;r<Math.min(rows.length,25);r++){
         const raw=String((rows[r]||[])[c]||'').replace(/[\s\-\.\/]/g,'').trim();
@@ -5895,7 +5895,7 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
   if(iCateg<0&&iTipo>=0&&rows.length>1){
     // Escaneja TOTES les columnes buscant una que sembli la de classe (auto-detecció)
     for(let c=0;c<header.length;c++){
-      if(c===iTipo||c===iGrupo||c===iFecha||c===iImporte||c===iNombre||c===iAp1||c===iAp2)continue;
+      if(c===iTipo||c===iGrupo||c===iFecha||c===iImporte||c===iNombre||c===iAp1||c===iAp2||c===iNumExp)continue;
       let matches=0,checked=0;
       for(let r=1;r<Math.min(rows.length,30);r++){
         const raw=String((rows[r]||[])[c]||'').trim();
@@ -5940,8 +5940,16 @@ async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentC
   const _sigOf=x=>[x.nombre,x.tipo,x.grupo,x.importe,x.tasa,x.dni,x.numExp||''].join('|');
   // 🔄 Sincronización (auto-import): el archivo manda. Solo se comparan las columnas que el archivo trae.
   const _det={upd:[],rem:[],add:[]};
-  const _applyFile=(x,e)=>{if(opts.addOnly)return false;const f=['importe','tipo','nombre'];if(iGrupo>=0)f.push('grupo');if(iTasas.length)f.push('tasa');if(iDni>=0&&e.dni)f.push('dni');if(iFp>=0)f.push('fp','fpTasa');const diffs=[];const nm=x.nombre;for(const k of f){if(x[k]!==e[k]){diffs.push([k,x[k],e[k]]);x[k]=e[k]}}if(diffs.length)_det.upd.push({nombre:nm,numExp:x.numExp,diffs});return diffs.length>0};
-  for(const[date,arr]of Object.entries(grouped)){const list=opts.dry?JSON.parse(JSON.stringify(entriesOf(date))):entriesOf(date);const _used=new Set();for(const e of arr){const _sig=_sigOf(e);_sigs.push(_sig);if(e.numExp)_exps.push(e.numExp);const _same=x=>{if(!x._csv)return false;if(x.numExp&&e.numExp)return x.numExp===e.numExp;/* nº de expediente = prueba de que es la misma revisión */return !_used.has(x)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&x.importe===e.importe&&x.tasa===e.tasa};
+  // Devoluciones ya hechas sobre una ficha: rebajaron su importe/tasa → se descuentan del valor del archivo para comparar
+  const _refSum=(x,imp)=>(x._refunds||[]).reduce((t,r)=>t+(((r.kind==='importe')===imp)?(+r.amount||0):0),0);
+  const _r2=v=>Math.max(0,Math.round(v*100)/100);
+  const _applyFile=(x,e)=>{if(opts.addOnly)return false;const f=['importe','tipo','nombre'];if(iGrupo>=0)f.push('grupo');if(iTasas.length)f.push('tasa');if(iDni>=0&&e.dni)f.push('dni');if(iFp>=0)f.push('fp','fpTasa');const diffs=[];const nm=x.nombre;
+    const want={};for(const k of f)want[k]=e[k];
+    if(x._refunds&&x._refunds.length){want.importe=_r2(e.importe-_refSum(x,true));if('tasa' in want)want.tasa=_r2(e.tasa-_refSum(x,false))}
+    for(const k of f){if(x[k]!==want[k]){diffs.push([k,x[k],want[k]]);x[k]=want[k]}}
+    if(x._importeOrig!=null&&x._importeOrig!==e.importe)x._importeOrig=e.importe;
+    if(diffs.length)_det.upd.push({nombre:nm,numExp:x.numExp,diffs});return diffs.length>0};
+  for(const[date,arr]of Object.entries(grouped)){const list=opts.dry?JSON.parse(JSON.stringify(entriesOf(date))):entriesOf(date);const _used=new Set();for(const e of arr){const _sig=_sigOf(e);_sigs.push(_sig);if(e.numExp)_exps.push(e.numExp);const _same=x=>{if(!x._csv)return false;if(x.numExp&&e.numExp)return x.numExp===e.numExp;/* nº de expediente = prueba de que es la misma revisión */const _rf=x._refunds&&x._refunds.length;return !_used.has(x)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&(_rf?(_r2(x.importe+_refSum(x,true))===e.importe&&_r2(x.tasa+_refSum(x,false))===e.tasa):(x.importe===e.importe&&x.tasa===e.tasa))};
       if(_sync&&e.numExp){const ex=list.find(x=>x._csv&&x.numExp===e.numExp);
         if(ex){_used.add(ex);if((_known.get(_sig)||0)>0)_known.set(_sig,_known.get(_sig)-1);if(_applyFile(ex,e))updated++;else skipped++;continue}
         if(_knownExp.has(e.numExp)){skipped++;continue}   // ya estaba en el archivo y lo borraste a mano: no se vuelve a meter
@@ -13133,7 +13141,7 @@ function computeAudit(dateFrom,dateTo){
     });
   });
   const clientsList = Object.entries(clients)
-    .filter(([k,v])=> v.entries.length>=2 && v.entries.some(x=>x.inRange))
+    .filter(([k,v])=> v.entries.filter(x=>!(x.e.kind==='DH'&&x.e._tasaRefund)).length>=2 && v.entries.some(x=>x.inRange))   // la devolución acompaña, pero no basta para listar al cliente
     .map(([k,v])=>{
     // Totales / contadores sobre TODA la ventana (coinciden con las fichas visibles,
     // que ahora incluyen las de lookback marcadas como "previas").
