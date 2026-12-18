@@ -2009,6 +2009,11 @@ def build_router(db: AsyncIOMotorDatabase, limiter=None) -> APIRouter:
             "email_error": None,
         }
         await req_coll.insert_one(doc)
+        try:
+            from routes.legal import record_web_consent
+            await record_web_consent(db, source="request-web", email=body.email, request=request, install_id=body.install_id)
+        except Exception:
+            logger.warning("legal consent record failed", exc_info=True)
         logger.info("license request received for %s", body.install_id)
         return _req_to_record(doc)
 

@@ -244,6 +244,28 @@
         <tbody id="adminUsersTbody"><tr><td colspan="5" style="padding:14px;text-align:center;color:var(--muted)">Pulsa "↻ Cargar" para ver los usuarios.</td></tr></tbody>
       </table>
     </div>
+
+    <!-- ⚖️ Aceptaciones legales (constancia · Dic 2026) -->
+    <div style="margin-top:32px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px" data-testid="legal-section">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        <h2 style="margin:0;color:var(--gold);font-size:18px;flex:1;min-width:200px">⚖️ Aceptaciones legales <span style="color:var(--muted);font-size:12px;font-weight:400">· constancia de lo que ha aceptado cada cliente (fecha, IP, versión)</span></h2>
+        <input id="legalSearch" data-testid="legal-search" placeholder="Buscar ID, email, cliente…" oninput="renderLegal()" style="padding:8px 10px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#e2e8f0;font-size:12px;min-width:220px">
+        <button onclick="loadLegal()" data-testid="legal-load" style="padding:8px 14px;background:#0369a1;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700">↻ Cargar</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:10px">«Programa» = aceptó las 5 casillas al instalar (datos y copias · cuentas e impuestos · nube / encargado del tratamiento · límite de responsabilidad · términos y privacidad). «Web» = marcó la casilla de privacidad al pedir la prueba o la licencia.</div>
+      <div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="background:#1e293b">
+          <th style="padding:8px 10px;text-align:left;font-size:11px;color:var(--gold)">Fecha</th>
+          <th style="padding:8px 10px;text-align:left;font-size:11px;color:var(--gold)">Dónde</th>
+          <th style="padding:8px 10px;text-align:left;font-size:11px;color:var(--gold)">Cliente</th>
+          <th style="padding:8px 10px;text-align:left;font-size:11px;color:var(--gold)">ID instalación</th>
+          <th style="padding:8px 10px;text-align:left;font-size:11px;color:var(--gold)">Versión términos</th>
+          <th style="padding:8px 10px;text-align:left;font-size:11px;color:var(--gold)">Casillas</th>
+          <th style="padding:8px 10px;text-align:left;font-size:11px;color:var(--gold)">IP</th>
+        </tr></thead>
+        <tbody id="legalTbody"><tr><td colspan="7" style="padding:14px;text-align:center;color:var(--muted)">Pulsa "↻ Cargar" para ver las aceptaciones.</td></tr></tbody>
+      </table></div>
+    </div>
   </div>
 </div>
 
@@ -1826,6 +1848,34 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ---------------- 👥 Usuarios del Panel (multi-user login) ----------------
+let LEGAL_ITEMS=[];
+async function loadLegal(){
+  const tok = sessionStorage.getItem('mcp.admin.token') || ADMIN_TOKEN;
+  const tb = document.getElementById('legalTbody');
+  tb.innerHTML = '<tr><td colspan="7" style="padding:14px;text-align:center;color:var(--muted)">Cargando...</td></tr>';
+  try{
+    const r = await fetch('/api/legal/acceptances', {headers:{'X-Admin-Token':tok}});
+    if(!r.ok){ tb.innerHTML = `<tr><td colspan="7" style="color:#ef4444;padding:14px">Error ${r.status}</td></tr>`; return; }
+    LEGAL_ITEMS = (await r.json()).items || [];
+    renderLegal();
+  }catch(e){ tb.innerHTML = `<tr><td colspan="7" style="color:#ef4444;padding:14px">${e.message}</td></tr>`; }
+}
+function renderLegal(){
+  const tb = document.getElementById('legalTbody'); if(!tb) return;
+  const q = (document.getElementById('legalSearch').value||'').toLowerCase().trim();
+  const esc = s => String(s||'').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  const items = LEGAL_ITEMS.filter(d => !q || [d.install_id,d.email,d.client_email,d.client_name].some(x => String(x||'').toLowerCase().includes(q)));
+  if(!items.length){ tb.innerHTML = '<tr><td colspan="7" style="padding:14px;text-align:center;color:var(--muted)">Sin aceptaciones</td></tr>'; return; }
+  const SRC = {app:'🖥 Programa', 'trial-web':'🌐 Web · prueba', 'request-web':'🌐 Web · solicitud'};
+  tb.innerHTML = items.map(d => `<tr style="border-bottom:1px solid #1e293b" data-testid="legal-row">
+    <td style="padding:7px 10px;white-space:nowrap">${esc(new Date(d.created_at).toLocaleString('es-ES'))}</td>
+    <td style="padding:7px 10px">${esc(SRC[d.source]||d.source)}</td>
+    <td style="padding:7px 10px">${esc(d.client_name||'')}<div style="color:var(--muted);font-size:11px">${esc(d.client_email||d.email||'')}</div></td>
+    <td style="padding:7px 10px;font-family:monospace">${esc(d.install_id||'—')}</td>
+    <td style="padding:7px 10px">${esc(d.terms_version)}${d.app_version?` · app ${esc(d.app_version)}`:''}</td>
+    <td style="padding:7px 10px;color:#86efac">${(d.clauses||[]).length===5?'✓ las 5':esc((d.clauses||[]).join(', '))}</td>
+    <td style="padding:7px 10px;font-family:monospace;color:var(--muted)">${esc(d.ip||'—')}</td></tr>`).join('');
+}
 async function loadAdminUsers(){
   const tok = sessionStorage.getItem('mcp.admin.token');
   if(!tok) return;

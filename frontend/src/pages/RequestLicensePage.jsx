@@ -566,6 +566,16 @@ export default function RequestLicensePage() {
                 style={{ color: "#f5b301", textDecoration: "underline" }}
               >
                 política de privacidad
+              </a>{" "}
+              y los{" "}
+              <a
+                href="/terminos-uso.html"
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: "#f5b301", textDecoration: "underline" }}
+                data-testid="req-terms-link"
+              >
+                términos de uso
               </a>
               . Mis datos se tratarán para gestionar mi solicitud de licencia.
             </span>

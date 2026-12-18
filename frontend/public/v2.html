@@ -2113,6 +2113,44 @@ async function printHtml(html, opts){
   }
 }
 
+function _pdfSmartBreaks(root, pageH, LOG){
+  // Saltos de página propios (medidos sobre el mismo ancho que se captura): se inserta un hueco
+  // antes de cada bloque que quedaría partido entre dos páginas, y antes de cada título que quedaría solo.
+  if(!(pageH>200)) return;
+  const top0=()=>root.getBoundingClientRect().top;
+  const ALWAYS=/^(TR|IMG|SVG|CANVAS|P|LI|H1|H2|H3|H4|H5)$/;
+  const BLOCK=/^(TABLE|DIV|SECTION|ARTICLE|UL|OL|FIGURE|BLOCKQUOTE|PRE|DL)$/;
+  const isHead=el=>/^H[1-5]$/.test(el.tagName)||el.hasAttribute('data-pdf-heading');
+  const spacer=(el,px)=>{
+    let sp;
+    if(el.tagName==='TR'){ sp=document.createElement('tr'); sp.innerHTML='<td colspan="99" style="height:'+px+'px;padding:0;border:0;background:transparent"></td>'; }
+    else if(el.tagName==='LI'){ sp=document.createElement('li'); sp.style.cssText='list-style:none;height:'+px+'px;margin:0;padding:0;border:0'; }
+    else { sp=document.createElement('div'); sp.style.cssText='height:'+px+'px;margin:0;padding:0;border:0;display:block'; }
+    sp.setAttribute('data-pdf-spacer','1'); el.parentNode.insertBefore(sp,el);
+  };
+  let moved=0;
+  const els=root.querySelectorAll('h1,h2,h3,h4,h5,[data-pdf-heading],tr,img,svg,canvas,p,li,.kpi,.pdf-section-sm,.pdf-keep,table,div,section,article,ul,ol,figure,blockquote,pre,dl');
+  for(const el of els){
+    if(el.hasAttribute('data-pdf-spacer')) continue;
+    const tg=el.tagName.toUpperCase();
+    if(tg!=='TR' && el.closest('td,th')) continue;            // dentro de una celda manda la fila
+    if(el.parentElement && el.parentElement.closest('svg')) continue;
+    const r=el.getBoundingClientRect(); const h=r.height; if(!(h>0)) continue;
+    const t=r.top-top0();
+    const forced=ALWAYS.test(tg)||el.matches('.kpi,.pdf-section-sm,.pdf-keep');
+    if(!forced && !(BLOCK.test(tg) && h<pageH*0.45)) continue;
+    if(h>=pageH*0.95) continue;                               // no cabe en una página: se parte por sus filas
+    let need=h;
+    if(isHead(el)){                                          // título + lo que sigue
+      let nx=el.nextElementSibling; while(nx && nx.getBoundingClientRect().height===0) nx=nx.nextElementSibling;
+      if(nx){ const nh=nx.getBoundingClientRect().height; need=h+(nh<pageH*0.45?nh:Math.min(nh,Math.max(90,pageH*0.12))); }
+      if(need>=pageH*0.95) need=h;
+    }
+    const off=t%pageH;
+    if(off>1 && off+need>pageH){ spacer(el, Math.ceil(pageH-off)); moved++; }
+  }
+  LOG && LOG('smart breaks · pageH='+pageH+' huecos='+moved);
+}
 // Genera PDF client-side usant html2pdf.js (WYSIWYG, sense servidor).
 async function _pdfViaHtml2pdf(html, filename, opts, LOG){
   const parser=new DOMParser();
@@ -2194,6 +2232,10 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
     }
   }catch(e){}
   LOG('margin=['+margin.join(',')+']mm');
+  // 📄 Dic 2026 · Saltos de página inteligentes: ningún bloque pequeño (tarjeta, tabla corta, gráfico,
+  //   resumen) se parte entre dos páginas y ningún título se queda solo al final de una página.
+  wrapper.style.minHeight='0';   // sin esto, un informe corto sale con una página en blanco al final
+  try{ _pdfSmartBreaks(wrapper, -1+Math.floor(CAP_W * ((isLandscape?210:297)-margin[0]-margin[2]) / ((isLandscape?297:210)-margin[1]-margin[3])), LOG); }catch(e){ LOG('smart breaks skipped: '+(e&&e.message)); }
 
   const options={
     margin: margin,
@@ -2220,7 +2262,7 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
       orientation: isLandscape ? 'landscape' : 'portrait',
       compress: true,
     },
-    pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'img', 'svg', 'canvas', 'h1', 'h2', 'h3', 'h4', '.kpi', '.pdf-section-sm'] },
+    pagebreak: { mode: ['legacy'] },   // los saltos los calcula _pdfSmartBreaks (mismo ancho que la captura)
   };
 
   // Timeout de seguretat: si passa >20s, aborta i cau al fallback.
@@ -2269,6 +2311,8 @@ function _pdfViaIframePrint(html, filename, LOG){
   };
   // Escriu el HTML dins l'iframe
   const doc = iframe.contentDocument || iframe.contentWindow.document;
+  const _brk='<style>h1,h2,h3,h4,h5{break-after:avoid;page-break-after:avoid}tr,img,svg,canvas,.kpi,.pdf-section-sm{break-inside:avoid;page-break-inside:avoid}thead{display:table-header-group}</style>';
+  html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, _brk+'</head>') : _brk+html;
   doc.open();
   doc.write(html);
   doc.close();
@@ -8227,7 +8271,7 @@ function openStatsEmpresa2(){
       const m = parseInt(iso.slice(5,7),10) - 1;
       (arr||[]).forEach(e => {
         if(e.retorno) return;
-        if(e.kind==='DH' && (e._internal||e._tasaRefund||e._hnBruto)) return;
+        if(e.kind==='DH' && (e._internal||e._tasaRefund||e._freeRefund||e._hnBruto||e.tipo==='DEBE')) return;   // gastos (DEBE) no son revisiones
         const importe = (+e.importe||0) - (+e.descuento||0);
         const tasa = +e.tasa || 0;
         const key = (e.kind !== 'DH' && window._matchTariffRule(e, 'cempla')) || (window._normalizeTipoEmpresa2 ? window._normalizeTipoEmpresa2(e.tipo) : ((e.tipo || 'Sin tipo').trim() || 'Sin tipo'));
@@ -8288,7 +8332,7 @@ function openStatsEmpresa2(){
       const m = parseInt(iso.slice(5,7),10) - 1;
       (arr||[]).forEach(e => {
         if(e.retorno) return;
-        if(e.kind==='DH' && (e._internal||e._tasaRefund||e._hnBruto)) return;
+        if(e.kind==='DH' && (e._internal||e._tasaRefund||e._freeRefund||e._hnBruto||e.tipo==='DEBE')) return;   // gastos (DEBE) no son revisiones
         const importe = (+e.importe||0) - (+e.descuento||0);
         const tasa = +e.tasa || 0;
         const key = (e.kind !== 'DH' && window._matchTariffRule(e, 'cempla')) || (window._normalizeTipoEmpresa2 ? window._normalizeTipoEmpresa2(e.tipo) : ((e.tipo || 'Sin tipo').trim() || 'Sin tipo'));
@@ -18459,8 +18503,38 @@ function isLicenseActive(){
   if(LIC.VERIFY_URL&&lic.type==='JWT'&&daysSinceCheck>LIC.MAX_OFFLINE_DAYS)return false;
   return true;
 }
+// ⚖️ Dic 2026 · Aceptación de términos (clientes nuevos) · queda constancia en el Panel de licencias
+const LEGAL_TERMS_VERSION='2026-12', LEGAL_KEY='mb.legal.accept.v1';
+const LEGAL_CLAUSES=[
+  ['datos_copias','Soy el <b>único responsable de mis datos</b> y de comprobar que mis copias de seguridad están bien hechas y guardadas. MediCar Plus no responde de pérdidas de datos (borrado, avería del equipo, virus, falta de copias…).'],
+  ['cuentas_impuestos','Las cifras, cierres de caja e informes son una <b>ayuda</b>: los reviso yo (o mi gestor). MediCar Plus no es asesoría contable ni fiscal y no responde de errores en mis cuentas, impuestos o declaraciones.'],
+  ['nube_encargado','Autorizo que las <b>copias de seguridad en la nube</b> (con datos de mis clientes) se guarden en los servidores de MediCar Plus, que actúa como <b>encargado del tratamiento</b> (art. 28 RGPD). Yo soy el responsable de los datos de mis clientes y de tener base legal para tratarlos.'],
+  ['limite_responsabilidad','En cualquier caso, la responsabilidad máxima de MediCar Plus se <b>limita al importe que haya pagado en los últimos 12 meses</b>, salvo lo que la ley no permita limitar.'],
+  ['terminos_privacidad','He leído y acepto los <a href="https://medicarplus.es/terminos-uso.html" target="_blank" style="color:#f5b301;text-decoration:underline">Términos de uso</a> y la <a href="https://medicarplus.es/privacy" target="_blank" style="color:#f5b301;text-decoration:underline">Política de privacidad</a>.']
+];
+function _legalGet(){ try{ return JSON.parse(localStorage.getItem(LEGAL_KEY)||'null'); }catch(_){ return null; } }
+function legalAccepted(){ const a=_legalGet(); return !!(a && a.v===LEGAL_TERMS_VERSION); }
+async function _legalSend(){
+  const a=_legalGet(); if(!a || a.sent) return;
+  try{
+    const r=await fetch(getApiBase()+'/api/legal/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({install_id:a.installId,terms_version:a.v,clauses:a.clauses,lang:currentLang||'es',app_version:String((window.appInfo&&window.appInfo.version)||APP_VERSION).slice(0,20),accepted_at_client:a.at})});
+    if(r.ok){ a.sent=true; localStorage.setItem(LEGAL_KEY,JSON.stringify(a)); }
+  }catch(_){ /* sin conexión: se reintenta al abrir el programa */ }
+}
+function _legalRecord(installId){
+  if(legalAccepted()) return;
+  localStorage.setItem(LEGAL_KEY,JSON.stringify({v:LEGAL_TERMS_VERSION,clauses:LEGAL_CLAUSES.map(c=>c[0]),at:new Date().toISOString(),installId,sent:false}));
+  _legalSend();
+}
+setTimeout(()=>{ try{ _legalSend(); }catch(_){} }, 8000);
 function showActivationModal(){
   const installId=getInstallId();
+  const _needLegal=!legalAccepted();
+  const _legalHtml=_needLegal?('<div data-testid="legal-accept-box" style="background:#0b1121;border:2px solid #f5b301;border-radius:10px;padding:14px 16px;margin-bottom:20px;font-family:\'Segoe UI\',sans-serif">'
+    +'<div style="font-size:12px;color:#f5b301;letter-spacing:1.5px;font-weight:800;margin-bottom:8px">⚖️ ANTES DE EMPEZAR · LEE Y ACEPTA</div>'
+    +LEGAL_CLAUSES.map(([k,t])=>'<label style="display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.5;color:#cbd5e1;margin:8px 0;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" data-legal="'+k+'" data-testid="legal-check-'+k+'" style="margin-top:3px;transform:scale(1.2);accent-color:#f5b301;flex:0 0 auto"><span>'+t+'</span></label>').join('')
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" data-testid="legal-check-all" id="legalAll" style="background:transparent;border:1px solid #f5b301;color:#f5b301;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer">Marcar todas</button><span id="legalMsg" data-testid="legal-msg" style="font-size:11px;color:#94a3b8">Debes marcar todas las casillas para continuar.</span></div>'
+    +'</div>'):'';
   const installDate=localStorage.getItem(LIC.INSTALL_DATE)||new Date().toISOString();
   const back=document.createElement('div');
   back.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,0.985);z-index:99999;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto';
@@ -18470,6 +18544,7 @@ function showActivationModal(){
     +'<h1 style="margin:0;color:#f5b301;font-size:28px;letter-spacing:1px">'+L('Activació de llicència','Activación de licencia')+'</h1>'
     +'<p style="color:#94a3b8;margin:8px 0 0;font-size:13px">MediCar Plus · '+L('Software comercial','Software comercial')+'</p>'
     +'</div>'
+    +_legalHtml
     +'<div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:16px;margin-bottom:20px">'
     +'<div style="font-size:11px;color:#f5b301;letter-spacing:2px;margin-bottom:6px">'+L('ID D\'INSTAL·LACIÓ','ID DE INSTALACIÓN')+'</div>'
     +'<div style="font-family:\'Courier New\',monospace;font-size:16px;font-weight:700;color:#e2e8f0;letter-spacing:2px;user-select:all">'+installId+'</div>'
@@ -18511,7 +18586,12 @@ function showActivationModal(){
   setTimeout(()=>{ try{ inp.focus({preventScroll:true}); }catch(e){} }, 200);
   const showErr=(msg)=>{err.textContent='✗ '+msg;err.style.display='block';info.style.display='none';inp.style.borderColor='#ef4444';setTimeout(()=>inp.style.borderColor='#475569',2000)};
   const showInfo=(msg)=>{info.textContent=msg;info.style.display='block';err.style.display='none'};
+  const _legalChecks=[...back.querySelectorAll('[data-legal]')];
+  const legalOk=()=>{ if(!_needLegal) return true; const ok=_legalChecks.every(c=>c.checked); if(!ok){ const m=back.querySelector('#legalMsg'); if(m){ m.style.color='#ef4444'; m.textContent='⚠ Marca todas las casillas para continuar.'; } const b=back.querySelector('[data-testid=legal-accept-box]'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'}); return false; } _legalRecord(installId); return true; };
+  const _la=back.querySelector('#legalAll'); if(_la) _la.onclick=()=>{ _legalChecks.forEach(c=>c.checked=true); const m=back.querySelector('#legalMsg'); if(m){ m.style.color='#22c55e'; m.textContent='✓ Aceptado'; } };
+  _legalChecks.forEach(c=>c.onchange=()=>{ const m=back.querySelector('#legalMsg'); if(m && _legalChecks.every(x=>x.checked)){ m.style.color='#22c55e'; m.textContent='✓ Aceptado'; } });
   const tryActivate=async()=>{
+    if(!legalOk()) return;
     const rawKey=inp.value.trim();
     const v=validateKey(rawKey,installId);
     if(!v.ok){showErr(v.reason);return}
@@ -18540,6 +18620,7 @@ function showActivationModal(){
   const upgradeBtn=back.querySelector('#licUpgradeBtn');
   if(upgradeBtn){
     upgradeBtn.onclick=()=>{
+      if(!legalOk()) return;
       try{
         if(typeof window.openUpgradeModal==='function'){
           window.openUpgradeModal();

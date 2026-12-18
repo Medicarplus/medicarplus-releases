@@ -345,6 +345,10 @@ app.include_router(build_sync_router(db), prefix="/api")
 from routes.trial import build_trial_router
 app.include_router(build_trial_router(db), prefix="/api")
 
+# Constancia legal de aceptación de términos (Dic 2026)
+from routes.legal import build_legal_router
+app.include_router(build_legal_router(db), prefix="/api")
+
 # Referral program (Feb 2026)
 from routes.referrals import create_router as build_referrals_router
 app.include_router(build_referrals_router(db))

@@ -1477,7 +1477,7 @@ export default function LandingPage() {
               <a href="/privacy#cookies" style={{ color: C.textDim, textDecoration: "none" }}>
                 Cookies
               </a>
-              <a href="/privacy#terms" style={{ color: C.textDim, textDecoration: "none" }}>
+              <a href="/terminos-uso.html" style={{ color: C.textDim, textDecoration: "none" }}>
                 Términos
               </a>
               <a href="/privacy#lssice" style={{ color: C.textDim, textDecoration: "none" }}>

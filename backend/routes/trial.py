@@ -162,6 +162,11 @@ def build_trial_router(db: AsyncIOMotorDatabase) -> APIRouter:
             "referred_by": (body.referred_by or "").upper().strip() or None,
         }
         await db.licenses.insert_one(doc)
+        try:
+            from routes.legal import record_web_consent
+            await record_web_consent(db, source="trial-web", email=email_norm, request=request)
+        except Exception:
+            logger.warning("legal consent record failed", exc_info=True)
         logger.info("Auto-trial created for %s (install_id=%s, referred_by=%s, flags=%s)",
                     email_norm, install_id, doc.get("referred_by") or "-", flags or "clean")
 
