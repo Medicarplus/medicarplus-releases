@@ -5795,7 +5795,7 @@ async function _gicAutoScan(manual){
     }
   }catch(err){ console.warn('[gic-auto]', err); }
   finally{ _gicBusy=false; }
-  if(waiting){ if(manual) toast(`📥 ${latest} se acaba de guardar · se importará en unos segundos`, 6500); setTimeout(()=>{ try{ _gicAutoScan(); }catch(_){} }, 22000); }
+  if(waiting){ if(manual) toast(`📥 ${latest} se acaba de guardar · se importará solo en unos 20 segundos`, 6500); setTimeout(()=>{ try{ _gicAutoScan(); }catch(_){} }, 22000); }
   else if(manual && rejected) toast(`📥 ${latest} fue rechazado · impórtalo a mano`, 6500);
   else if(manual && !found) toast(`📥 No hay ningún archivo con fecha (DD-MM-AAAA) de los últimos ${GIC_DAYS_BACK} días en la carpeta ${dir}`, 6500);
   _gicStatus();
@@ -5829,7 +5829,13 @@ async function _gicManualSearch(){
   try{
     const res=await window.appInfo.findGicFile(dir, label);
     if(!res || !res.ok){ toast(`📥 No hay ningún archivo «${label}» en la carpeta ${dir}`, 6500); return; }
-    if(Date.now()-(+res.mtime||0) < 20000){ toast(`📥 ${res.name} se acaba de guardar · vuelve a pulsar en unos segundos`, 6000); return; }
+    if(Date.now()-(+res.mtime||0) < 20000){
+      // Se espera a que el GIC termine de guardar (20 s sin cambios) y se vuelve a buscar SOLO, sin tener que pulsar otra vez
+      const wait=Math.min(21, Math.max(1, Math.ceil((20000-(Date.now()-(+res.mtime||0)))/1000)));
+      toast(`📥 ${res.name} se acaba de guardar · se leerá solo en ${wait} segundos (no hace falta volver a pulsar)`, Math.min(8000, wait*1000+1500));
+      setTimeout(()=>{ try{ if(currentDate===iso) _gicManualSearch(); }catch(_){} }, wait*1000+800);
+      return;
+    }
     const rows=_gicDecodeRows(res.name, res.b64);
     if(!rows || !rows.length){ toast(`📥 ${res.name}: no se han podido leer clientes del archivo`, 6000); return; }
     const dry=await importTrafficRows(rows,{force:true, dry:true, onlyDate:iso});
