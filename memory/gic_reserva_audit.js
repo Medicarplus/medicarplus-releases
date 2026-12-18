@@ -87,6 +87,14 @@ async () => {
   const RN=(n,g)=>`${txtOf(D0)};47853454E;MARC;BRUGULAT;LOPEZ;${n};Renovación;${g};66,5;E;66,5;0;E\n`;
   reset(); await importTrafficRows(parseCSV(HN+RN(174,'Armas')+RN(5725,'Conducir'))); ok(traf(T).length===2,'archivo real del cliente (Armas + Conducir) → 2');
   await importTrafficRows(parseCSV(HN+RN(174,'Armas')+RN(5725,'Conducir'))); ok(traf(T).length===2,'archivo real reimportado → siguen 2');
+  // 15 · misma persona: 2 carnets distintos + Marina (3 expedientes) → 3, aunque precio y tipo coincidan
+  const R3=HN+RN(5725,'Conducir')+RN(5726,'Conducir')+RN(174,'Marina');
+  reset(); await importTrafficRows(parseCSV(R3)); ok(traf(T).length===3,'misma persona con 3 expedientes distintos → entran 3');
+  await importTrafficRows(parseCSV(R3)); ok(traf(T).length===3,'reimportar → siguen 3');
+  traf(T).find(e=>e.numExp==='5726').importe=60; saveState();
+  await importTrafficRows(parseCSV(R3)); ok(traf(T).length===3,'si corrijo a mano el importe de un expediente, no se vuelve a meter');
+  await importTrafficRows(parseCSV(R3+RN(9001,'Conducir'))); ok(traf(T).length===4 && traf(T).some(e=>e.numExp==='9001'),'nuevo expediente → añade solo ese (4)');
+  await importTrafficRows(parseCSV(HN+RN(5725,'Conducir')+RN(5725,'Conducir'))); ok(traf(T).length===4,'mismo número de expediente repetido → no duplica');
   reset(); files[lblOf(D0)]={mtime:1000,csv:H+A};
   await _gicAutoScan(); ok(traf(T).length===1,'auto: 1 fila → 1');
   files[lblOf(D0)]={mtime:2000,csv:H+A+A}; await _gicAutoScan(); ok(traf(T).length===2,'auto: el archivo pasa a 2 filas iguales → 2');
