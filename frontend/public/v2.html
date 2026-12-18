@@ -13015,8 +13015,8 @@ function computeAudit(dateFrom,dateTo){
     arr.forEach(e=>{
       if(e.retorno) return;
       if(e.kind==='DH' && e._hnBruto) return;
-      // Movimientos internos (caja↔cajón de cambio↔banco) y devoluciones no son clientes
-      if(e.kind==='DH' && (e._internal || e._tasaRefund || e._freeRefund || e._transferDir)) return;
+      // Movimientos internos (caja↔cajón de cambio↔banco) y devoluciones sin cliente no son clientes
+      if(e.kind==='DH' && (e._internal || e._freeRefund || e._transferDir)) return;
       // ─── FLAT: solo entradas en-rango pueden ser "posible fallo" ───
       if(e.kind!=='DH' && inRange){
         const imp = +e.importe||0;
@@ -13026,10 +13026,17 @@ function computeAudit(dateFrom,dateTo){
         }
       }
       // ─── CLIENTS: agrupa por nombre, incluyendo lookback ───
-      const norm=normalizeName(e.nombre);
+      // Devolución a cliente: se agrupa con la ficha de ese cliente
+      let _nm=e.nombre;
+      if(e.kind==='DH' && e._tasaRefund){
+        const o=(state.byDate[e.refEntryDate]||[]).find(x=>x.id===e.refEntryId);
+        if(!o) return;
+        _nm=o.nombre;
+      }
+      const norm=normalizeName(_nm);
       if(!norm||norm.length<3) return;
-      if(_isGeneric(e.nombre)) return;
-      clients[norm]||={display:e.nombre,entries:[]};
+      if(_isGeneric(_nm)) return;
+      clients[norm]||={display:_nm,entries:[]};
       clients[norm].entries.push({date:d,e,inRange});
     });
   });
