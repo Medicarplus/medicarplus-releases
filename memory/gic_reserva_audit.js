@@ -78,6 +78,22 @@ async () => {
   reset(); files[lblOf(D0)]={mtime:Date.now(),csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,5','0','Efectivo')};
   await _gicAutoScan(); const _wait=traf(T).length; files[lblOf(D0)].mtime=Date.now()-60000; await _gicAutoScan();
   ok(_wait===0 && traf(T).length===1,'archivo recién guardado: espera y luego lo importa una sola vez');
+  // 14 · MISMA PERSONA con revisiones repetidas (deben entrar todas)
+  const A=row(D0,'MARC','BRUGULAT','47853454E','Renovación','Conducir','66,5','0','E');
+  reset(); await importTrafficRows(parseCSV(H+A+A)); ok(traf(T).length===2,'manual: 2 filas idénticas de la misma persona → entran 2');
+  await importTrafficRows(parseCSV(H+A+A)); ok(traf(T).length===2,'manual: reimportar el mismo archivo → siguen 2');
+  await importTrafficRows(parseCSV(H+A+A+A)); ok(traf(T).length===3,'manual: archivo con una 3ª fila igual → añade solo 1 (3)');
+  const HN='FECHA;DNI;NOMBRE;APELLIDO1;APELLIDO2;NÚMERO;TIPO;GRUPO;IMPORTE;FP;COBRADO;TASA;FP\n';
+  const RN=(n,g)=>`${txtOf(D0)};47853454E;MARC;BRUGULAT;LOPEZ;${n};Renovación;${g};66,5;E;66,5;0;E\n`;
+  reset(); await importTrafficRows(parseCSV(HN+RN(174,'Armas')+RN(5725,'Conducir'))); ok(traf(T).length===2,'archivo real del cliente (Armas + Conducir) → 2');
+  await importTrafficRows(parseCSV(HN+RN(174,'Armas')+RN(5725,'Conducir'))); ok(traf(T).length===2,'archivo real reimportado → siguen 2');
+  reset(); files[lblOf(D0)]={mtime:1000,csv:H+A};
+  await _gicAutoScan(); ok(traf(T).length===1,'auto: 1 fila → 1');
+  files[lblOf(D0)]={mtime:2000,csv:H+A+A}; await _gicAutoScan(); ok(traf(T).length===2,'auto: el archivo pasa a 2 filas iguales → 2');
+  await _gicAutoScan(); ok(traf(T).length===2,'auto: sin cambios → siguen 2');
+  state.byDate[T].pop(); saveState(); files[lblOf(D0)].mtime=3000; await _gicAutoScan(); ok(traf(T).length===1,'auto: borro 1 a mano → no vuelve (1)');
+  files[lblOf(D0)]={mtime:4000,csv:H+A+A+A}; await _gicAutoScan(); ok(traf(T).length===2,'auto: llega una 3ª fila igual → añade solo esa (2)');
+  reset(); await importTrafficRows(parseCSV(H+A+A)); files[lblOf(D0)]={mtime:1000,csv:H+A+A}; await _gicAutoScan(); ok(traf(T).length===2,'auto tras importar a mano las 2 → no duplica (2)');
   // 13 · Empresa 2 abierta → no importa
   reset(); files[lblOf(D0)]={mtime:1000,csv:H+row(D0,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
   const prevC=currentCompany; currentCompany='cempla'; calls.length=0; await _gicAutoScan(); currentCompany=prevC;

@@ -5736,9 +5736,11 @@ async function _gicAutoScan(manual){
       if(Date.now() - (+res.mtime||0) < 20000){ waiting++; continue; }            // GIC aún lo está guardando: se lee en la próxima pasada
       const rows=_gicDecodeRows(res.name, res.b64);
       let out=null;
-      if(rows && rows.length) out=await importTrafficRows(rows,{auto:true, onlyDate:iso, knownSigs:new Set(rec.sigs||[])});
-      const sigs=new Set(rec.sigs||[]); ((out&&out.sigs)||[]).forEach(x=>sigs.add(x));
-      map[iso]=Object.assign({}, rec, {file:res.name, mtime:res.mtime, size:res.size, sigs:[...sigs], ids:[...(rec.ids||[]), ...((out&&out.ids)||[])], at:Date.now()});
+      if(rows && rows.length) out=await importTrafficRows(rows,{auto:true, onlyDate:iso, knownSigs:(rec.sigs||[])});
+      const _cnt=a=>{const m=new Map();(a||[]).forEach(x=>m.set(x,(m.get(x)||0)+1));return m};
+      const _old=_cnt(rec.sigs), _new=_cnt(out&&out.sigs); const sigs=[];
+      new Set([..._old.keys(),..._new.keys()]).forEach(k=>{ const n=Math.max(_old.get(k)||0,_new.get(k)||0); for(let i=0;i<n;i++) sigs.push(k); });
+      map[iso]=Object.assign({}, rec, {file:res.name, mtime:res.mtime, size:res.size, sigs, ids:[...(rec.ids||[]), ...((out&&out.ids)||[])], at:Date.now()});
       _gicSave(map);
       if(out && out.added>0) _gicNotice(iso, res.name, out.added);
       else if(manual || back===0) toast(`📥 ${res.name} revisado · ${rows&&rows.length?'no hay clientes nuevos (ya estaban todos)':'no se han podido leer clientes del archivo'}`, 6000);
@@ -5862,7 +5864,10 @@ async function importTrafficRows(rows,opts){opts=opts||{};const _say=opts.auto?(
   const normFp=v=>{const s=String(v||'').trim().toUpperCase();if(!s)return 'E';if(/^TAR/.test(s)||s==='T')return 'T';if(/^BIZ/.test(s)||s==='B')return 'B';if(/^TRA/.test(s)||s==='X')return 'X';if(/^EFE/.test(s)||s==='E')return 'E';return s[0]||'E'};
   data.forEach(r=>{const fechaRaw=String(r[iFecha]||'').trim();if(!fechaRaw)return;const m=fechaRaw.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);if(!m)return;let[_,d,mo,y]=m;if(y.length===2)y='20'+y;const iso=`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`;if(opts.onlyDate&&iso!==opts.onlyDate)return;const nombre=[String(r[iNombre]||'').trim(),String(r[iAp1]||'').trim(),String(r[iAp2]||'').trim()].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()||'(sin nombre)';const fpVal=iFp>=0?normFp(r[iFp]):'E';const fpTasaVal=iFpTasa>=0?normFp(r[iFpTasa]):fpVal;let tipoRaw=String(r[iTipo]||'').trim()||'Otro';if(iCateg>=0){const cat=String(r[iCateg]||'').trim();if(cat&&!tipoRaw.toLowerCase().includes(cat.toLowerCase()))tipoRaw=tipoRaw+', '+cat;}const e={id:uid(),kind:'TRAF',_csv:true,tipo:tipoRaw,grupo:String(r[iGrupo]||'').trim()||'-',nombre,dni:iDni>=0?String(r[iDni]||'').trim():'',importe:num(r[iImporte]),descuento:0,tasa:iTasas.length?iTasas.reduce((s,i)=>s+num(r[i]),0):0,fp:fpVal,fpTasa:fpTasaVal,retorno:false};if(iNumExp>=0){const _n=String(r[iNumExp]||'').trim();if(_n)e.numExp=_n}if(e.importe===0&&e.tasa===0&&!nombre)return;(grouped[iso]||=[]).push(e);total++;dates.add(iso)});
   if(!total){_say('No se han encontrado filas válidas');return}
-  let added=0,skipped=0,backfilled=0;const _ids=[],_sigs=[];for(const[date,arr]of Object.entries(grouped)){const list=entriesOf(date);for(const e of arr){const _sig=[e.nombre,e.tipo,e.grupo,e.importe,e.tasa,e.dni,e.numExp||''].join('|');_sigs.push(_sig);if(opts.knownSigs&&opts.knownSigs.has(_sig)){skipped++;continue}const dup=list.find(x=>x._csv&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&x.importe===e.importe&&x.tasa===e.tasa&&(!x.numExp||!e.numExp||x.numExp===e.numExp));if(dup){if(e.dni&&!dup.dni){dup.dni=e.dni;backfilled++}skipped++;continue}list.push(e);_ids.push(e.id);added++}}
+  let added=0,skipped=0,backfilled=0;const _ids=[],_sigs=[];const _known=new Map();if(opts.knownSigs)for(const k of opts.knownSigs)_known.set(k,(_known.get(k)||0)+1);for(const[date,arr]of Object.entries(grouped)){const list=entriesOf(date);const _used=new Set();for(const e of arr){const _sig=[e.nombre,e.tipo,e.grupo,e.importe,e.tasa,e.dni,e.numExp||''].join('|');_sigs.push(_sig);const _same=x=>x._csv&&!_used.has(x)&&x.nombre===e.nombre&&x.tipo===e.tipo&&(x.grupo||'-')===(e.grupo||'-')&&x.importe===e.importe&&x.tasa===e.tasa&&(!x.numExp||!e.numExp||x.numExp===e.numExp);if((_known.get(_sig)||0)>0){_known.set(_sig,_known.get(_sig)-1);const _k=list.find(_same);if(_k)_used.add(_k);skipped++;continue}
+      // Duplicado = una entrada YA existente de un CSV igual en todo. Cada entrada existente solo «tapa» UNA fila:
+      // si el archivo trae 2 filas idénticas (misma persona, 2 revisiones iguales), entran las 2.
+      const dup=list.find(_same);if(dup){_used.add(dup);if(e.numExp&&!dup.numExp)dup.numExp=e.numExp;if(e.dni&&!dup.dni){dup.dni=e.dni;backfilled++}skipped++;continue}list.push(e);_used.add(e);_ids.push(e.id);added++}}
   saveState();const first=[...dates].sort()[0];if(opts.auto){render()}else if(first)setDate(first);else render();
   // 🤖 Auto-match assistència: per cada dia importat, quadra CSV amb cites del calendari
   let autoMsg='';
