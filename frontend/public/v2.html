@@ -5757,6 +5757,7 @@ async function _gicAutoScan(manual){
 }
 const GIC_CONFIRM_AFTER=3;
 async function _gicApply(iso, res, rows, say, addOnly){
+  if(currentCompany!=='trafic') return null;
   const map=_gicLoad(); const rec=map[iso]||{};
   let out=null;
   if(rows && rows.length) out=await importTrafficRows(rows,{auto:true, sync:true, addOnly:!!addOnly, onlyDate:iso, knownSigs:(rec.sigs||[]), knownExps:(rec.exps||[])});
@@ -5787,10 +5788,11 @@ function _gicConfirm(iso, res, rows, dry){
     </div>`;
   document.body.appendChild(el);
   el.querySelector('[data-testid="gic-confirm-view"]').onclick=()=>{ if(currentCompany==='trafic') setDate(iso); _gicDiffView(el, iso, dLabel, res, dry); };
-  el.querySelector('[data-testid="gic-confirm-apply"]').onclick=async()=>{ el.remove(); if(currentCompany!=='trafic'){ toast('Cambia a Empresa 1 para aplicar el archivo'); return; } await _gicApply(iso, res, rows, true); };
-  el.querySelector('[data-testid="gic-confirm-skip"]').onclick=async()=>{ el.remove();
-    let nAdd=0;
-    if(dry.added && currentCompany==='trafic'){ const o=await _gicApply(iso, res, rows, false, true); nAdd=(o&&o.added)||0; }
+  el.querySelector('[data-testid="gic-confirm-apply"]').onclick=async()=>{ if(currentCompany!=='trafic'){ toast('Cambia a Empresa 1 para aplicar el archivo'); return; } el.remove(); await _gicApply(iso, res, rows, true); };
+  el.querySelector('[data-testid="gic-confirm-skip"]').onclick=async()=>{
+    if(currentCompany!=='trafic'){ toast('Cambia a Empresa 1 para decidir sobre el archivo'); return; }
+    el.remove(); let nAdd=0;
+    if(dry.added){ const o=await _gicApply(iso, res, rows, false, true); nAdd=(o&&o.added)||0; }
     else { const map=_gicLoad(); map[iso]=Object.assign({}, map[iso]||{}, {declined:res.mtime+'|'+res.size}); _gicSave(map); }
     toast(`No se ha modificado ninguna ficha del ${dLabel}${nAdd?` (sí se han añadido las ${nAdd} nueva(s))`:''}. Si vuelves a guardar el archivo, te lo preguntará otra vez.`, 7000); };
 }
@@ -5858,7 +5860,7 @@ function _gicNotice(iso, file, added, updated, removed){
 }
 setTimeout(()=>{ try{ _gicStatus(); _gicAutoScan(); }catch(_){} }, 8000);
 setInterval(()=>{ try{ _gicAutoScan(); }catch(_){} }, 5*60*1000);
-async function importTrafficRows(rows,opts){opts=opts||{};const _say=opts.auto?(()=>{}):toast;if(!rows.length){_say('Archivo vacío');return}const header=rows[0].map(s=>String(s).trim().toUpperCase());const idx=name=>header.findIndex(h=>h===name||h.startsWith(name));const iFecha=idx('FECHA'),iNombre=idx('NOMBRE'),iAp1=idx('APELLIDO1'),iAp2=idx('APELLIDO2'),iTipo=idx('TIPO'),iGrupo=idx('GRUPO'),iImporte=idx('IMPORTE');const iNumExp=header.findIndex(h=>/^N[ÚU]M(ERO)?\b/.test(String(h||''))||h==='Nº'||h==='N°'||h==='EXPEDIENTE');
+async function importTrafficRows(rows,opts){opts=opts||{};if(opts.auto&&currentCompany!=='trafic')return;/* auto-GIC solo Empresa 1 (por si se cambió de empresa a mitad de la lectura) */const _say=opts.auto?(()=>{}):toast;if(!rows.length){_say('Archivo vacío');return}const header=rows[0].map(s=>String(s).trim().toUpperCase());const idx=name=>header.findIndex(h=>h===name||h.startsWith(name));const iFecha=idx('FECHA'),iNombre=idx('NOMBRE'),iAp1=idx('APELLIDO1'),iAp2=idx('APELLIDO2'),iTipo=idx('TIPO'),iGrupo=idx('GRUPO'),iImporte=idx('IMPORTE');const iNumExp=header.findIndex(h=>/^N[ÚU]M(ERO)?\b/.test(String(h||''))||h==='Nº'||h==='N°'||h==='EXPEDIENTE');
   // Detecta columna DNI/NIE/Documento (para búsqueda por DNI en el buscador del panel Tráfico).
   // Usamos .includes() (no startsWith) para captar variantes como "Nº DOCUMENTO", "NIF/DNI", "DNI/NIE", etc.
   const DNI_KEYWORDS=['DNI','NIE','NIF','DOCUMENTO','IDENTIFICACION','IDENTIFICACIÓN','IDENTIDAD','PASAPORTE'];
