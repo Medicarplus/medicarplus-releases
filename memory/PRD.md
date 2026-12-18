@@ -116,3 +116,4 @@ Full-stack POS and management application for medical driver-license centers.
   22) v2.4.7: FIX import CSV: la duplicidad ahora compara también GRUPO y NÚMERO de expediente (e.numExp). Antes 2 revisiones misma persona/tipo/importe con distinto grupo (Armas/Conducir) se tomaban como duplicadas.
   23) v2.4.7: duplicados por CONTEO (cada entrada existente tapa solo 1 fila); filas idénticas de la misma persona entran todas; auto-import con multiconjunto de firmas. gic_reserva_audit 47/47.
   24) v2.4.7: el NÚMERO de expediente manda: mismo nº = misma revisión (duplicado aunque se haya editado); nº distinto = otra revisión siempre. Sin nº: conteo por campos. gic_reserva_audit 52/52.
+  25) v2.4.7: Auditoría excluye movimientos internos (traspasos caja/cajón/banco) y devoluciones del agrupado por cliente. Probado.
