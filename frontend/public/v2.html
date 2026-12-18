@@ -5834,8 +5834,11 @@ async function _gicManualSearch(){
     if(!rows || !rows.length){ toast(`📥 ${res.name}: no se han podido leer clientes del archivo`, 6000); return; }
     const dry=await importTrafficRows(rows,{force:true, dry:true, onlyDate:iso});
     if(!dry){ return; }
-    if(!dry.added && !dry.updated){ _gicRemember(iso,res,null); toast(`📥 ${res.name} · todo coincide con el programa, no falta nada`, 6000); return; }
-    if(!dry.updated){ const o=await importTrafficRows(rows,{force:true, onlyDate:iso}); _gicRemember(iso,res,o); _gicManualDone(iso,res,o); return; }
+    // Días ANTERIORES: solo se completan las revisiones que falten; los precios nunca se cambian desde el archivo (se hace a mano)
+    const _t=new Date(), _p=n=>String(n).padStart(2,'0'), _today=`${_t.getFullYear()}-${_p(_t.getMonth()+1)}-${_p(_t.getDate())}`;
+    if(iso!==_today) dry.updated=0;
+    if(!dry.added && !dry.updated){ _gicRemember(iso,res,null); toast(`📥 ${res.name} · ${iso!==_today?'no falta ninguna revisión (los precios de días anteriores se corrigen a mano)':'todo coincide con el programa, no falta nada'}`, 6500); return; }
+    if(!dry.updated){ const o=await importTrafficRows(rows,{force:true, onlyDate:iso}); if(o) o.pending=0; _gicRemember(iso,res,o); _gicManualDone(iso,res,o); return; }
     _gicAsk(iso,res,rows,dry);
   }catch(err){ console.warn('[gic-manual]',err); toast('⚠ No se ha podido leer el archivo: '+(err&&err.message||err)); }
   finally{ _gicManualBusy=false; }
@@ -17934,7 +17937,7 @@ try{setInterval(function(){try{window.updateTrialBadge()}catch(e){}}, 60000)}cat
 // Mostra la versió del programa a la cantonada superior dreta (des d'Electron via preload)
 (function initVersion(){
   try{
-    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.4.8';
+    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.4.9';
     var isElectron = !!(window.appInfo && window.appInfo.isDesktop);
     var HTML_BUILD = '11.12'; // fecha de publicación de este v2.html (dd.mm) para diagnóstico
     var el = document.getElementById('appVersion');

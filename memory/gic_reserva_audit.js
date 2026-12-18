@@ -157,31 +157,25 @@ async () => {
     setDate(I3); await _gicManualSearch();
     ok(traf(I3).length===3 && !!e3(2) && !document.querySelector('[data-testid=gic-ask]'),'manual · día abierto: vuelve a meter la borrada, sin duplicar y sin preguntar');
     await _gicManualSearch(); ok(traf(I3).length===3,'manual · pulsar otra vez no duplica');
-    const tot0=traf(I3).reduce((t,e)=>t+e.importe,0);
     files[lblOf(D3)]={mtime:2000,csv:HN+R(1,'80','T')+R(2,'66,5')+R(3,'40')+R(4,'50')};
-    await _gicManualSearch(); const ask=document.querySelector('[data-testid=gic-ask]');
-    ok(!!ask && e3(1).importe===66.5 && !e3(4),'manual · cambios en el archivo → pregunta y aún no toca nada');
-    ask.querySelector('[data-testid=gic-ask-view]').click(); await new Promise(r=>setTimeout(r,200));
-    const md=document.querySelector('[data-testid=gic-diff-modal]'); const mt=md?md.innerText:'';
-    ok(!!md && getComputedStyle(md.parentElement).display==='flex' && md.getBoundingClientRect().height>100,'manual · Ver abre la ventana visible');
-    ok(/CAMBIA/.test(mt)&&/66,50/.test(mt)&&/80,00/.test(mt)&&/Tarjeta/.test(mt)&&/NUEVA/.test(mt),'manual · Ver muestra 66,50→80,00, Efectivo→Tarjeta y la nueva');
-    md.querySelector('[data-testid=gic-diff-reject]').click(); await new Promise(r=>setTimeout(r,300));
-    ok(e3(1).importe===66.5 && e3(1).fp==='E' && !!e3(4) && traf(I3).length===4 && !document.querySelector('[data-testid=gic-diff-modal]'),'manual · Rechazar → no modifica, sí añade la nueva');
-    await _gicManualSearch(); const ask2=document.querySelector('[data-testid=gic-ask]'); ok(!!ask2,'manual · el cambio rechazado se vuelve a proponer al pulsar otra vez');
-    ask2.querySelector('[data-testid=gic-ask-accept]').click(); await new Promise(r=>setTimeout(r,300));
-    ok(e3(1).importe===80 && e3(1).fp==='T' && traf(I3).length===4,'manual · Aceptar → 80 € y Tarjeta, sin duplicar');
-    ok(r2(traf(I3).reduce((t,e)=>t+e.importe,0))===r2(tot0-66.5+80+50),'manual · el total del día cuadra (−66,50 +80 +50)');
-    await _gicAutoScan(); ok(traf(I3).length===4 && e3(1).importe===80,'manual · luego el automático no deshace nada');
+    await _gicManualSearch();
+    ok(!document.querySelector('[data-testid=gic-ask]') && e3(1).importe===66.5 && e3(1).fp==='E' && !!e3(4) && traf(I3).length===4,'manual · día ANTERIOR: añade la que falta y NO propone ni cambia precios');
+    await _gicAutoScan(); ok(traf(I3).length===4 && e3(1).importe===66.5,'manual · luego el automático no toca nada');
+    // manual en el día de HOY: sí pregunta los cambios
+    { const RH=(n,imp)=>`${txtOf(D0)};1A;PEPE;LUIS;;${n};Renovación;Conducir;${imp};E;${imp};0;E\n`; const eH=n=>traf(T).find(e=>e.numExp===String(n));
+      files[lblOf(D0)]={mtime:1000,csv:HN+RH(7,'66,5')}; setDate(T); await _gicManualSearch();
+      files[lblOf(D0)]={mtime:2000,csv:HN+RH(7,'80')}; await _gicManualSearch(); const ah=document.querySelector('[data-testid=gic-ask]');
+      ok(!!ah && eH(7).importe===66.5,'manual · HOY: cambio de precio → pregunta');
+      ah.querySelector('[data-testid=gic-ask-accept]').click(); await new Promise(r=>setTimeout(r,300));
+      ok(eH(7).importe===80 && traf(T).length===1,'manual · HOY: Aceptar → 80 €, sin duplicar');
+      delete files[lblOf(D0)]; state.byDate[T]=[]; saveState(); setDate(I3); }
     // devolución hecha: archivo igual → no propone cambio
     e3(3).importe=30; e3(3)._refunds=[{kind:'importe',amount:10}]; saveState();
     await _gicManualSearch(); ok(!document.querySelector('[data-testid=gic-ask]'),'manual · ficha con devolución (40−10) no se ve como cambio');
-    // sin expediente: precio cambiado a mano en el programa → se ve como cambio, no se duplica
+    // sin expediente, día anterior: precio cambiado a mano → no se duplica ni se propone cambio
     reset(); files[lblOf(D3)]={mtime:1000,csv:H+row(D3,'ANA','GARCIA','1H','Renovación','Conducir','66,50','0','Efectivo')};
     await _gicAutoScan(); traf(I3)[0].importe=50; saveState(); setDate(I3);
-    await _gicManualSearch(); const ask3=document.querySelector('[data-testid=gic-ask]');
-    ok(!!ask3 && traf(I3).length===1,'manual sin expediente · precio distinto → pregunta, no duplica');
-    ask3.querySelector('[data-testid=gic-ask-reject]').click(); await new Promise(r=>setTimeout(r,300));
-    ok(traf(I3).length===1 && traf(I3)[0].importe===50,'manual sin expediente · Rechazar → se queda tu precio');
+    await _gicManualSearch(); ok(!document.querySelector('[data-testid=gic-ask]') && traf(I3).length===1 && traf(I3)[0].importe===50,'manual sin expediente · día anterior: ni duplica ni cambia tu precio');
     setDate(isoOf(D0)); }
   // 16 · NUNCA modifica ni borra: solo añade clientes nuevos del último archivo
   const RP=(n,g,imp,fp)=>`${txtOf(D0)};47853454E;MARC;BRUGULAT;LOPEZ;${n};Renovación;${g};${imp};${fp||'E'};${imp};0;${fp||'E'}\n`;
