@@ -17965,7 +17965,7 @@ try{setInterval(function(){try{window.updateTrialBadge()}catch(e){}}, 60000)}cat
 // Mostra la versió del programa a la cantonada superior dreta (des d'Electron via preload)
 (function initVersion(){
   try{
-    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.5.0';
+    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.5.1';
     var isElectron = !!(window.appInfo && window.appInfo.isDesktop);
     var HTML_BUILD = '11.12'; // fecha de publicación de este v2.html (dd.mm) para diagnóstico
     var el = document.getElementById('appVersion');
@@ -17983,6 +17983,14 @@ const LAST_SEEN_VERSION_KEY = 'caja.last_seen_version';
 // IMPORTANT: L'ordre importa. La primera entrada ha de ser la MÉS RECENT.
 // Cada versió té: { version, date (dd/mm/aaaa), highlights (array de strings HTML curts) }
 const CHANGELOG = [
+  { version:'2.5.1', date:'21/12/2026', highlights:[
+    '📥 <b>Auto GIC</b>: el programa coge solo el último archivo del día y añade las revisiones nuevas. Si en el archivo de HOY cambia un precio o la forma de pago, te pregunta (Aceptar · Ver · Rechazar) y te señala dónde.',
+    '🔎 <b>Buscar ahora</b>: busca el archivo del día que tienes abierto y completa lo que falte sin duplicar. Los precios de días anteriores no se tocan nunca desde el archivo.',
+    '💶 <b>Tus propios precios</b>: las pistas cuando la caja no cuadra y el Asesor IA usan los precios y tasas que cobra tu centro (y se adaptan solos si los subes).',
+    '🗂️ <b>Gastos mejor clasificados</b>: entiende sinónimos (paga extra, sou, panera, cesta…) y si duda los deja en Otros / Varios.',
+    '🖨️ <b>PDF sin cortes</b>: tarjetas, tablas y títulos ya no se parten entre dos páginas.',
+    '📋 <b>Entradas del día</b>: la lista ocupa toda la altura disponible de la pantalla.',
+  ]},
   { version:'2.4.6', date:'17/12/2026', highlights:[
     '📥 <b>Auto GIC siempre a la vista</b>: junto a «Importar CSV / Excel» verás la carpeta que vigila el programa y el botón <b>Buscar ahora</b>. Si el archivo del día ya estaba importado, te avisa de que no hay clientes nuevos.',
     '💰 <b>Aviso del cajón de cambio más claro</b>: muestra lo que había al empezar el día, las entradas y salidas apuntadas y lo que marca el cajón, para que elijas en un clic lo que hay de verdad.',
@@ -18045,7 +18053,7 @@ const CHANGELOG = [
     '📤 <b>Sync "Solo un día" por defecto</b>: al enviar copia a otro PC se marca automáticamente la opción de un día concreto para evitar mandar la copia completa por error.',
     '🖨️ <b>Impresiones revisadas</b>: todas las estadísticas y libros salen bien en A4 (orientación horizontal donde corresponde) sin recortes.',
     '🧹 <b>Debe/Haber más limpio</b>: retirados chips que sobraban (Mercadona, Ciclista) y fusionados Nómina + Honoraris en un solo chip.',
-    '🎯 <b>Detección automática de "Canje"</b>: los trámites de Expedición + Conducción con importe 66,50€ se clasifican automáticamente como Canje en las estadísticas.',
+    '🎯 <b>Reglas de tarifas propias</b>: cada centro define sus conceptos por precio (ej. Expedición + Conducción + su importe → Canje) y las estadísticas los agrupan solos.',
   ]},
   { version:'2.0.69', date:'16/07/2026', highlights:[
     '📚 <b>Informe anual · Modelo contable REAL del negocio</b>: tras revisar cómo compras las tasas DGT (en bloques de 4.000€ como stock por adelantado), el informe ahora refleja correctamente que:<br>&nbsp;&nbsp;&nbsp;&nbsp;• <b>Tasas cobradas al cliente = ingreso propio</b> (suman en Facturación)<br>&nbsp;&nbsp;&nbsp;&nbsp;• <b>Compras en bloque = gasto DEBE (COGS)</b> · anota como DEBE con concepto "Compra tasas DGT"<br>&nbsp;&nbsp;&nbsp;&nbsp;• <b>HABER manual</b> (honorarios, fotos, ciclistas) → suma en ingresos<br>&nbsp;&nbsp;&nbsp;&nbsp;• <b>DEBE</b> (IRPF, material, compras tasas) → gastos deducibles',
