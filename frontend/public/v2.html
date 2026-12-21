@@ -8279,6 +8279,39 @@ window._matchTariffRule = function(entry, company){
   }
   return best ? best.resultado : null;
 };
+// 💶 Precios HABITUALES de ESTE centro (de sus propios datos, últimos 120 días) · cada centro tiene los suyos
+//    y cambian con el tiempo (subidas de precios o de tasas): siempre se calculan de lo que se ha cobrado últimamente.
+window._centerPriceProfile=function(days){
+  days=days||120; const lim=new Date(); lim.setDate(lim.getDate()-days);
+  const p=n=>String(n).padStart(2,'0'); const from=`${lim.getFullYear()}-${p(lim.getMonth()+1)}-${p(lim.getDate())}`;
+  const imp=new Map(), tas=new Map(), pair=new Map();
+  for(const [d,list] of Object.entries((state&&state.byDate)||{})){
+    if(d<from||!Array.isArray(list)) continue;
+    for(const e of list){
+      if(!e||e.kind!=='TRAF'||e.retorno) continue;
+      const v=Math.round(((+e.importe||0)-(+e.descuento||0))*100)/100, t=Math.round((+e.tasa||0)*100)/100;
+      let tipo=e.tipo; try{ tipo=window._effectiveTipo(e)||e.tipo; }catch(_){}
+      const lbl=[tipo,(typeof window._canonGrupo==='function'?window._canonGrupo(e.grupo):e.grupo)].filter(x=>x&&x!=='-').join(' · ');
+      if(v>0){ const k=lbl+'|'+v; const o=imp.get(k)||{label:lbl,importe:v,n:0,last:''}; o.n++; if(d>o.last)o.last=d; imp.set(k,o); }
+      if(t>0){ const o=tas.get(t)||{tasa:t,n:0,last:''}; o.n++; if(d>o.last)o.last=d; tas.set(t,o); }
+      if(v>0&&t>0){ const k=lbl+'|'+v+'|'+t; const o=pair.get(k)||{label:lbl,importe:v,tasa:t,n:0}; o.n++; pair.set(k,o); }
+    }
+  }
+  const top=(m,k)=>[...m.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n).slice(0,k);
+  return {days, importes:top(imp,15), tasas:top(tas,6), pares:top(pair,8)};
+};
+// Pistas de descuadre con los precios REALES del centro (no con precios fijos)
+window._descuadrePistas=function(diff){
+  const a=Math.abs(+diff||0); if(a<0.5) return [];
+  const pf=window._centerPriceProfile(); const out=[]; const f=v=>(typeof fmt==='function'?fmt(v):v.toFixed(2)+' €');
+  const near=(v,tol)=>Math.abs(a-v)<=tol;
+  pf.importes.forEach(o=>{ if(near(o.importe,0.009)) out.push({w:3+o.n/1000,txt:`${o.label} (${f(o.importe)}) · precio habitual de tu centro, cobrado ${o.n} veces`}); });
+  pf.pares.forEach(o=>{ const s=Math.round((o.importe+o.tasa)*100)/100; if(near(s,0.009)) out.push({w:3+o.n/1000,txt:`${o.label} completa: ${f(o.importe)} + tasa ${f(o.tasa)} = ${f(s)}`}); });
+  pf.tasas.forEach(o=>{ if(near(o.tasa,0.009)) out.push({w:2.5+o.n/1000,txt:`una tasa de ${f(o.tasa)} olvidada o de más (tasa habitual de tu centro)`}); });
+  pf.importes.forEach(o=>{ if(near(o.importe*2,0.009)) out.push({w:1.5,txt:`dos veces ${o.label} (${f(o.importe)} × 2)`}); });
+  if(!out.length) pf.importes.forEach(o=>{ if(near(o.importe,1)) out.push({w:1+o.n/1000,txt:`parecido a ${o.label} (${f(o.importe)})`}); });
+  return out.sort((x,y)=>y.w-x.w).slice(0,3).map(x=>x.txt);
+};
 // 🔄 Canje automático: si es Expedición/Obtención + Grupo Conducción + 66,50€ → cuenta como Canje.
 // (Regla exacta: los canjes de carnet siempre son de Conducción — otros grupos NO son canjes).
 // Función virtual (no modifica el entry guardado, solo devuelve el tipo efectivo para stats).
@@ -9337,17 +9370,9 @@ function openCuadreCaja(){
     const diffLabel = !hasCount ? '⏳ Cuenta el efectivo y el banco para ver el cuadre' : (cuadraOk ? '✓ 0,00 — TODO CUADRA' : (diff>0?'FALTA '+fmt(Math.abs(diff)):'SOBRA '+fmt(Math.abs(diff)))+' — REVISAR');
     const diffColor = !hasCount ? '#475569' : (cuadraOk ? '#166534' : '#7f1d1d');
     // 💡 Pistas por importe (idénticas a las del prompt de IA) — se muestran directamente si hay descuadre
-    const _pistas = [
-      {min:3, max:5, txt:'💡 Suele ser una FOTO olvidada (~4€) o una tasa DGT parcial'},
-      {min:8, max:12, txt:'💡 Puede ser una TASA DGT olvidada (10€) o una foto doble'},
-      {min:18, max:22, txt:'💡 Posible CERTIFICADO OFICIAL / C.O. (20€) o tasa DGT duplicada'},
-      {min:23, max:27, txt:'💡 Posible DUPLICADO (25€) o tasa PPC (25,80€)'},
-      {min:28, max:32, txt:'💡 Posible RENOVACIÓN de moto (30€) o certificado oficial'},
-      {min:65, max:70, txt:'💡 Posible CANJE (66,50€) o tasa DGT B (66€)'},
-      {min:79, max:82, txt:'💡 Posible EXPEDICIÓN completa (80€ + tasa)'},
-      {min:99, max:104, txt:'💡 Posible RENOVACIÓN completa conducción (~100€)'},
-    ];
-    const pistaFound = (hasCount && !cuadraOk) ? _pistas.find(p => Math.abs(diff) >= p.min && Math.abs(diff) <= p.max) : null;
+    // Pistas con los precios reales de ESTE centro (últimos meses de sus propios datos)
+    const _pl = (hasCount && !cuadraOk) ? window._descuadrePistas(diff) : [];
+    const pistaFound = _pl.length ? {txt:'💡 Posible: '+_pl.join(' · ')} : null;
     const pistaHtml = pistaFound ? `<div style="margin-top:10px;background:#78350f;color:#fef3c7;padding:8px 12px;border-radius:6px;font-size:12px;font-weight:600;text-align:left;line-height:1.4">${pistaFound.txt}</div>` : '';
     return `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
@@ -9613,19 +9638,11 @@ function openCuadreCaja(){
               const signo = diff > 0 ? 'FALTA' : 'SOBRA';
               const abs = Math.abs(diff);
               // 💡 Pistas concretas según el importe típico del descuadre
-              const importesTipicos = [
-                {min:3, max:5, sug:'💡 Descuadre entre 3-5€ → suele ser una FOTO olvidada (~4€) o una tasa DGT parcial. Busca clientes con foto/duplicado del rango sin importe.'},
-                {min:8, max:12, sug:'💡 Descuadre entre 8-12€ → puede ser una TASA DGT olvidada (10€) o una foto doble.'},
-                {min:18, max:22, sug:'💡 Descuadre entre 18-22€ → posible CERTIFICADO OFICIAL / C.O. olvidado (20€) o tasa DGT duplicada.'},
-                {min:23, max:27, sug:'💡 Descuadre entre 23-27€ → posible DUPLICADO olvidado (25€) o tasa PPC (25,80€).'},
-                {min:28, max:32, sug:'💡 Descuadre entre 28-32€ → posible RENOVACIÓN de moto (30€) o certificado oficial.'},
-                {min:65, max:70, sug:'💡 Descuadre entre 65-70€ → posible CANJE (66,50€), tasa DGT B (66€) o tasa vehículo.'},
-                {min:79, max:82, sug:'💡 Descuadre entre 79-82€ → posible EXPEDICIÓN completa (80€ + tasa DGT).'},
-                {min:99, max:104, sug:'💡 Descuadre entre 99-104€ → posible RENOVACIÓN completa (80€ + 20€ tasa = 100€ o 102,50€).'},
-              ];
-              const pista = importesTipicos.find(p => abs >= p.min && abs <= p.max);
+              // 💡 Pistas con los precios REALES de este centro (no precios fijos de otro centro)
+              const _pl = window._descuadrePistas(abs);
+              const pista = _pl.length ? {sug:'💡 Descuadre de '+fmt(abs)+' → coincide con precios habituales de este centro: '+_pl.join(' · ')+'.'} : null;
               const pistaTxt = pista ? `\n\n**PISTA POR IMPORTE**: ${pista.sug}\n` : '';
-              prompt = `Cuadre de Caja · ${empresa} · Del ${fromLabel} al ${cutoffLabel}.\n\nCIFRAS:\n- SEGÚN EXCEL (teórico): saldo ant. ${fmt(saldoAnt)} + ingresos ${fmt(ing)} - gastos ${fmt(gas)} = ${fmt(saldoExcel)}\n- CONTADO (real): efectivo ${fmt(cajaReal||0)} + banco ${fmt(bancoReal||0)} = ${fmt(totalReal)}\n- DIFERENCIA: ${signo} ${fmt(abs)}${pistaTxt}\n\nAyúdame a encontrar el descuadre en el rango indicado. Revisa las entradas de este periodo y busca:\n\n1. **Tasas DGT duplicadas al mismo cliente** — si el mismo nombre aparece 2 veces el mismo día con tasa DGT (típico error de doble apunte).\n2. **Tasas olvidadas** — entradas de Renovación/Expedición SIN tasa DGT que normalmente sí llevan.\n3. **Servicios olvidados con importes típicos**: Foto ≈ 4€ · Duplicado ≈ 25€ · C.O./Certificado Oficial ≈ 20€ · Tasa DGT ≈ 10€/20€ · Renovación conducción ≈ 80-100€ · Canje ≈ 66,50€.\n4. **Entradas incompletas** — nombre vacío, importe 0€, sin forma de pago.\n5. **Devoluciones DGT sin apuntar** — cliente que pagó tasa pero pidió el dinero de vuelta.\n6. **Gastos no registrados** — pagos en efectivo (materiales, nómina cash) que no están en Debe/Haber.\n7. **Datáfono mal introducido** — si la cifra del cierre del datáfono no coincide con la suma de cobros por tarjeta del día.\n\n**MUY IMPORTANTE**: si encuentras candidatos, dame el nombre del cliente, la fecha exacta y el importe. Prioriza los candidatos cuyo importe cuadre exactamente con el descuadre de ${fmt(abs)}.`;
+              prompt = `Cuadre de Caja · ${empresa} · Del ${fromLabel} al ${cutoffLabel}.\n\nCIFRAS:\n- SEGÚN EXCEL (teórico): saldo ant. ${fmt(saldoAnt)} + ingresos ${fmt(ing)} - gastos ${fmt(gas)} = ${fmt(saldoExcel)}\n- CONTADO (real): efectivo ${fmt(cajaReal||0)} + banco ${fmt(bancoReal||0)} = ${fmt(totalReal)}\n- DIFERENCIA: ${signo} ${fmt(abs)}${pistaTxt}\n\nAyúdame a encontrar el descuadre en el rango indicado. Revisa las entradas de este periodo y busca:\n\n1. **Tasas DGT duplicadas al mismo cliente** — si el mismo nombre aparece 2 veces el mismo día con tasa DGT (típico error de doble apunte).\n2. **Tasas olvidadas** — entradas de Renovación/Expedición SIN tasa DGT que normalmente sí llevan.\n3. **Servicios olvidados con los importes habituales DE ESTE CENTRO**: ${(()=>{try{const pf=window._centerPriceProfile();return pf.importes.length?pf.importes.slice(0,10).map(o=>o.label+' '+fmt(o.importe)).join(' · ')+(pf.tasas.length?' · tasas: '+pf.tasas.map(o=>fmt(o.tasa)).join(' / '):''):'(aún no hay datos suficientes de precios de este centro)';}catch(_){return '';}})()}.\n4. **Entradas incompletas** — nombre vacío, importe 0€, sin forma de pago.\n5. **Devoluciones DGT sin apuntar** — cliente que pagó tasa pero pidió el dinero de vuelta.\n6. **Gastos no registrados** — pagos en efectivo (materiales, nómina cash) que no están en Debe/Haber.\n7. **Datáfono mal introducido** — si la cifra del cierre del datáfono no coincide con la suma de cobros por tarjeta del día.\n\n**MUY IMPORTANTE**: si encuentras candidatos, dame el nombre del cliente, la fecha exacta y el importe. Prioriza los candidatos cuyo importe cuadre exactamente con el descuadre de ${fmt(abs)}.`;
             }
             q.value = prompt;
             q.focus();
@@ -13745,6 +13762,10 @@ $('#btnAiAsk').onclick=()=>{
           pricingRulesNote=`\n\n[Este ordenador NO tiene reglas de tarifas personalizadas configuradas · si ves un precio raro, dilo pero aclara que puede haber un servicio o convenio distinto que justifique la diferencia]`;
         }
       }catch(_){/* silencioso */}
+      try{
+        const pf=window._centerPriceProfile();
+        if(pf.importes.length) pricingRulesNote+=`\n\n[PRECIOS HABITUALES DE ESTE CENTRO · calculados de sus propios cobros de los últimos ${pf.days} días (cada centro tiene sus precios y pueden subir o bajar con el tiempo; las tasas DGT también cambian algunos años). Usa ESTOS valores como referencia, nunca precios de otros centros:\n`+pf.importes.map(o=>`- ${o.label}: ${o.importe}€ (${o.n} veces, último ${o.last})`).join('\n')+(pf.tasas.length?`\nTasas cobradas: `+pf.tasas.map(o=>`${o.tasa}€ (${o.n} veces, último ${o.last})`).join(' · '):'')+`\nSi un precio es distinto pero reciente y repetido, probablemente es una subida o bajada de precio, no un fallo.]`;
+      }catch(_){}
       // Añade el rango al prompt para que la IA lo tenga presente
       const rangeNote=(dFromInput||dToInput)?`\n\n[Rango solicitado: ${dFromInput||'inicio'} → ${dToInput||'hoy'}]`:'';
       const res=await fetch(getAiEndpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q+pricingRulesNote+rangeNote,data:allData,company:currentCompany==='cempla'?'cempla':'cbTrafic',diff,userGeminiKey:userKey,auditSummary,dateRange:{from:dFromInput||null,to:dToInput||null}})});

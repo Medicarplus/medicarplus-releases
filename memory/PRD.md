@@ -131,3 +131,4 @@ Full-stack POS and management application for medical driver-license centers.
   37) v2.5.0: Buscar ahora con archivo recién guardado → indica los segundos exactos (máx 20) y lo lee solo al terminar, sin volver a pulsar.
   38) REGLA: antes de dar instrucciones de publicar, subir SIEMPRE package.json a la versión siguiente de la última publicada por el usuario. Última publicada: 2.4.9 → preparada 2.5.0.
   39) v2.5.0: aviso de cambios (hoy y Buscar ahora) SOLO si cambia dinero (importe, tasa, FP, FP tasa). Cambios solo de nombre/DNI/grupo no preguntan ni se aplican. Tests gic 88/0, money 58/0.
+  40) Precios por centro: _centerPriceProfile (últimos 120 días, por concepto·grupo, tasas) + _descuadrePistas reemplazan las pistas fijas (66,50/25/4…) del Cuadre y del prompt IA; el Asesor IA recibe los precios habituales del propio centro. Probado con 2 centros distintos y subida de precio. money 58/0.
