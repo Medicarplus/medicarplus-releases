@@ -2055,14 +2055,18 @@ function toast(msg,ms=2200){const t=document.createElement('div');t.className='t
 //   2n intent (si 1r falla o triga >20s): iframe.print() (navegador nadiu)
 //   Loguem tots els passos a consola perquè el debug sigui immediat.
 function _pdfAskOrientation(html){
-  let cols=0;
-  try{ new DOMParser().parseFromString(html,'text/html').querySelectorAll('tr').forEach(r=>{ cols=Math.max(cols,[...r.cells].reduce((t,c)=>t+(c.colSpan||1),0)); }); }catch(e){}
-  const rec = cols>=9;
+  // Horizontal recomendado solo en informes ANUALES (tabla con columnas de meses); lo demás, Vertical
+  let mcols=0;
+  const MRE=/^(ENE|ENERO|GEN|GENER|FEB|FEBRERO|FEBRER|MAR|MARZO|MARÇ|ABR|ABRIL|MAY|MAYO|MAIG|JUN|JUNIO|JUNY|JUL|JULIO|JULIOL|AGO|AGOSTO|AGOST|SEP|SET|SEPTIEMBRE|SETEMBRE|OCT|OCTUBRE|NOV|NOVIEMBRE|NOVEMBRE|DIC|DES|DICIEMBRE|DESEMBRE)\.?$/i;
+  try{ new DOMParser().parseFromString(html,'text/html').querySelectorAll('tr').forEach(r=>{ mcols=Math.max(mcols,[...r.cells].filter(c=>MRE.test(c.textContent.trim())).length); }); }catch(e){}
+  const rec = mcols>=6;
   const isCA=(typeof currentLang!=='undefined' && currentLang==='ca');
+  if(document.querySelector('[data-testid="pdf-orient-modal"]')) return Promise.resolve(null);   // ya hay uno abierto
+  const ico=land=>`<svg width="${land?34:24}" height="${land?24:34}" viewBox="0 0 ${land?34:24} ${land?24:34}"><rect x="2" y="2" width="${land?30:20}" height="${land?20:30}" rx="2" fill="none" stroke="currentColor" stroke-width="2.5"/><line x1="7" y1="10" x2="${land?27:17}" y2="10" stroke="currentColor" stroke-width="2"/><line x1="7" y1="15" x2="${land?27:17}" y2="15" stroke="currentColor" stroke-width="2"/></svg>`;
   return new Promise(res=>{
     const bk=document.createElement('div'); bk.setAttribute('data-testid','pdf-orient-modal');
     bk.style.cssText='position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
-    const btn=(id,land,icon,txt)=>`<button data-testid="pdf-orient-${id}" data-l="${land}" style="flex:1;cursor:pointer;padding:14px 10px;border-radius:10px;font-size:15px;font-weight:700;border:2px solid ${rec===land?'#3ddc97':'#555'};background:${rec===land?'#3ddc97':'#2a2f36'};color:${rec===land?'#000':'#fff'}"><div style="font-size:26px">${icon}</div>${txt}${rec===land?`<div style="font-size:11px;font-weight:400">${isCA?'recomanat':'recomendado'}</div>`:''}</button>`;
+    const btn=(id,land,icon,txt)=>`<button data-testid="pdf-orient-${id}" data-l="${land}" style="flex:1;cursor:pointer;padding:14px 10px;border-radius:10px;font-size:15px;font-weight:700;border:2px solid ${rec===land?'#3ddc97':'#555'};background:${rec===land?'#3ddc97':'#2a2f36'};color:${rec===land?'#000':'#fff'}"><div style="height:36px;display:flex;align-items:center;justify-content:center">${ico(land)}</div>${txt}${rec===land?`<div style="font-size:11px;font-weight:400">${isCA?'recomanat':'recomendado'}</div>`:''}</button>`;
     bk.innerHTML=`<div style="background:#1b1f24;color:#fff;padding:20px;border-radius:14px;width:340px;max-width:92vw;font-family:'Segoe UI',Arial,sans-serif">
       <div style="font-size:16px;font-weight:700;margin-bottom:4px">📄 ${isCA?'Com el vols imprimir?':'¿Cómo lo vas a imprimir?'}</div>
       <div style="font-size:12px;opacity:.75;margin-bottom:14px">${isCA?'Tria la mateixa orientació a la impressora.':'Elige la misma orientación en la impresora.'}</div>
@@ -2176,7 +2180,7 @@ function _pdfSmartBreaks(root, pageH, LOG){
     let need=h;
     if(isHead(el)){                                          // título + lo que sigue
       let nx=el.nextElementSibling; while(nx && nx.getBoundingClientRect().height===0) nx=nx.nextElementSibling;
-      if(nx){ const nh=nx.getBoundingClientRect().height; need=h+(nh<pageH*0.45?nh:Math.min(nh,Math.max(90,pageH*0.12))); }
+      if(nx){ const nh=nx.getBoundingClientRect().height; need=h+(nh<pageH*0.45?nh:Math.min(nh,Math.max(160,pageH*0.18))); }
       if(need>=pageH*0.95) need=h;
     }
     const off=t%pageH;
@@ -2207,8 +2211,10 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
       const existing = node.getAttribute('style') || '';
       // Neteja fons foscos: força fons transparent (excepte a arrels que volem blanc)
       let style = existing;
+      // Las muestras de color (puntos de leyenda: sin texto y con fondo) se conservan
+      const _swatch = node.classList && (node.classList.contains('dot') || node.hasAttribute('data-keep-bg') || (/background/i.test(existing) && !node.textContent.trim() && !node.children.length));
       // Elimina propietats de background (deixem que el wrapper blanc es vegi)
-      style = style.replace(/background(?:-color)?\s*:[^;]+;?/gi, '');
+      if(!_swatch) style = style.replace(/background(?:-color)?\s*:[^;]+;?/gi, '');
       // Elimina qualsevol color:white/light per evitar text invisible
       style = style.replace(/color\s*:\s*(?:#fff[a-f\d]{0,5}|white|rgb\s*\(\s*2\d{2}[^)]*\))[^;]*;?/gi, '');
       // Elimina box-shadow foscos
@@ -2219,7 +2225,8 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
       }
       // Background transparent per defecte (excepte a body/html/wrapper)
       const tag = node.tagName;
-      if (tag !== 'HTML' && tag !== 'BODY') {
+      if (_swatch) {
+      } else if (tag !== 'HTML' && tag !== 'BODY') {
         style = style.replace(/;?\s*$/,'') + ';background:transparent';
       } else {
         style = style.replace(/;?\s*$/,'') + ';background:#fff;color:#000';
@@ -2248,6 +2255,23 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
   document.body.appendChild(wrapper);
   // Força reflow abans de renderitzar
   wrapper.offsetHeight; // eslint-disable-line no-unused-expressions
+  // Restos de pantalla que no son datos: flechas ▸/▾ de desplegar y avisos "Clic en…"
+  wrapper.querySelectorAll('[data-caret], #histCaret').forEach(x=>{ x.textContent=''; });
+  { const tw=document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT); const tn=[]; while(tw.nextNode()) tn.push(tw.currentNode);
+    tn.forEach(t=>{ if(t.parentElement&&t.parentElement.closest('style')) return; const v=t.nodeValue; if(/(Haz clic|Clic |Clica |Fes clic)/i.test(v)){ const nv=v.replace(/\s*·?\s*(Haz clic|Clic|Clica|Fes clic)\b[^·]*$/i,''); if(nv!==v) t.nodeValue=nv; } if(/^\s*[▸▾]\s*$/.test(v)) t.nodeValue=''; }); }
+  // 3b) Columnas vacías de botones (ACCIONES) que quedan en blanco al quitar los botones
+  wrapper.querySelectorAll('table').forEach(tb=>{
+    const hr=tb.tHead&&tb.tHead.rows[tb.tHead.rows.length-1]; if(!hr) return;
+    const body=[...tb.querySelectorAll('tbody tr')]; if(!body.length) return;
+    for(let ci=hr.cells.length-1; ci>=0; ci--){
+      const h=hr.cells[ci]; if((h.colSpan||1)>1) continue;
+      if(h.textContent.trim() && !/^acci/i.test(h.textContent.trim())) continue;
+      const allEmpty=body.every(r=>r.cells.length===hr.cells.length && !(r.cells[ci].textContent.trim()) && !r.cells[ci].querySelector('img,svg,canvas'));
+      if(allEmpty){ const nc=hr.cells.length; [...tb.rows].forEach(r=>{ if(r.cells.length===nc) r.deleteCell(ci); }); }
+    }
+  });
+  // Gráficos SVG con solo viewBox: se fija su tamaño real (si no, html2canvas los recorta)
+  wrapper.querySelectorAll('svg').forEach(sv=>{ if(sv.parentElement&&sv.parentElement.closest('svg')) return; const r=sv.getBoundingClientRect(); if(r.width>0&&r.height>0){ sv.setAttribute('width',Math.round(r.width)); sv.setAttribute('height',Math.round(r.height)); } });
   LOG('wrapper attached · size='+wrapper.scrollWidth+'x'+wrapper.scrollHeight);
   // 📐 Nada cortado: si alguna tabla es más ancha que el A4, se captura todo el ancho
   //   y el PDF lo reduce para que quepa entero en la página.
@@ -2277,7 +2301,9 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
     CAP_W=Math.ceil(CAP_W*1.08); wrapper.style.width=CAP_W+'px';
     LOG('cells overflow → capture width '+CAP_W);
   }
-  const _pgH=()=>-1+Math.floor(CAP_W * ((isLandscape?210:297)-margin[0]-margin[2]) / ((isLandscape?297:210)-margin[1]-margin[3]));
+  const _ratio=((isLandscape?210:297)-margin[0]-margin[2]) / ((isLandscape?297:210)-margin[1]-margin[3]);
+  const SCALE=2;
+  const _pgH=()=>Math.floor(CAP_W*SCALE*_ratio)/SCALE;   // alto de página en px, igual que lo corta html2pdf
   // Si sobra poco (hasta un 30%), se reduce un poco para que quepa entero en UNA página
   for(let i=0;i<4;i++){
     const sh=wrapper.scrollHeight, ph=_pgH();
@@ -2292,7 +2318,7 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
     filename: filename,
     image: { type: 'jpeg', quality: 0.95 },
     html2canvas: {
-      scale: 2,
+      scale: SCALE,
       useCORS: true,
       letterRendering: true,
       backgroundColor: '#ffffff',
@@ -2303,7 +2329,7 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
       scrollY: 0,
       width: CAP_W,
       height: Math.max(wrapper.scrollHeight, 300),
-      windowWidth: CAP_W,
+      windowWidth: Math.max(document.documentElement.clientWidth, CAP_W),   // mismo ancho de ventana con el que se midió
       windowHeight: Math.max(wrapper.scrollHeight, 300),
     },
     jsPDF: {
@@ -2316,14 +2342,35 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
   };
 
   // Timeout de seguretat: si passa >20s, aborta i cau al fallback.
-  const gen = html2pdf().set(options).from(wrapper).save();
+  // Documentos largos: un lienzo muy alto sale en blanco → se genera por tramos de varias páginas exactas
+  const totalH=wrapper.scrollHeight, pgH=_pgH(), MAXC=14000;
+  let gen, chunks=[];
+  if(totalH*SCALE<=MAXC){ gen = html2pdf().set(options).from(wrapper).save(); }
+  else {
+    const per=Math.max(1,Math.floor(MAXC/SCALE/pgH)), chunkH=per*pgH, n=Math.ceil(totalH/chunkH);
+    const inner=wrapper.innerHTML;
+    for(let i=0;i<n;i++){
+      const h=Math.min(chunkH, totalH-i*chunkH);
+      const c=document.createElement('div'); c.setAttribute('data-html2pdf-wrapper','1');
+      c.style.cssText=wrapper.style.cssText; c.style.width=CAP_W+'px'; c.style.height=h+'px'; c.style.overflow='hidden'; c.style.minHeight='0';
+      const inn=document.createElement('div'); inn.style.cssText='position:relative;top:'+(-i*chunkH)+'px;width:'+CAP_W+'px'; inn.innerHTML=inner;
+      c.appendChild(inn); chunks.push({c,h});
+    }
+    wrapper.style.display='none';
+    const optFor=k=>Object.assign({},options,{html2canvas:Object.assign({},options.html2canvas,{height:chunks[k].h,windowHeight:Math.max(chunks[k].h,300)})});
+    chunks.forEach(k=>document.body.appendChild(k.c));
+    LOG('long document '+totalH+'px → '+n+' tramos de '+per+' páginas');
+    let w=html2pdf().set(optFor(0)).from(chunks[0].c).toPdf();
+    for(let k=1;k<n;k++){ w=w.get('pdf').then(pdf=>{ pdf.addPage(); }).set(optFor(k)).from(chunks[k].c).toContainer().toCanvas().toPdf(); }
+    gen=w.save();
+  }
   try{
     await Promise.race([
       gen,
-      new Promise((_,rej)=>setTimeout(()=>rej(new Error('html2pdf timeout 20s')), 20000))
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('html2pdf timeout')), 20000+chunks.length*20000))
     ]);
   } finally {
-    try{ wrapper.remove(); }catch(e){}
+    try{ wrapper.remove(); chunks.forEach(k=>k.c.remove()); }catch(e){}
   }
 }
 
@@ -2388,13 +2435,15 @@ function printVisibleElement(el, opts={}){
     // 1) Clona l'element visible
     const clone=el.cloneNode(true);
 
+    const _ctlLabels=[...clone.querySelectorAll('label')].filter(l=>l.querySelector('input[type=checkbox],input[type=radio]') && l.textContent.trim().length<45 && !l.closest('td'));
     // 2) Converteix inputs/textareas/selects a text estàtic (mai no s'imprimeixen bé)
     // Los valores actuales están en el ORIGINAL (cloneNode no copia lo que se ha elegido/escrito después)
     const _origInp=[...el.querySelectorAll('input, textarea')], _origSel=[...el.querySelectorAll('select')];
     clone.querySelectorAll('input, textarea').forEach((inp,ix)=>{
       const span=document.createElement('span');
       const _o=_origInp[ix]; if(_o && _o.value!=null) inp.value=_o.value;
-      const val=(inp.value!=null&&inp.value!=='')?inp.value:(inp.placeholder&&inp.type!=='password'?inp.placeholder:'');
+      if(inp.type==='checkbox'||inp.type==='radio'){ const _c=_origInp[ix]; span.textContent=(_c&&_c.checked)?'✔':''; span.style.cssText='font-weight:700'; inp.parentNode.replaceChild(span, inp); return; }
+      const val=(inp.value!=null&&inp.value!=='')?inp.value:'';
       span.textContent=val;
       // Copia estil bàsic
       const cs=window.getComputedStyle(inp);
@@ -2406,10 +2455,11 @@ function printVisibleElement(el, opts={}){
       const _o=_origSel[ix]; const opt=(_o&&_o.options[_o.selectedIndex])||sel.options[sel.selectedIndex];
       if(_o && getComputedStyle(_o).display==='none'){ sel.parentNode.removeChild(sel); return; }
       span.textContent=opt?opt.textContent:'';
-      inp=null;
       sel.parentNode.replaceChild(span, sel);
     });
 
+    // 2b) Interruptores de pantalla (casilla + texto corto) fuera de tablas
+    _ctlLabels.forEach(l=>l.remove());
     // 3) Elimina botons i elements interactius que no aporten a un rebut
     clone.querySelectorAll('button, [data-no], [data-close], .modal-back, [contenteditable]').forEach(b=>{
       // Excepció: si el botó té classe 'keep-print' el mantenim
@@ -4178,7 +4228,7 @@ function openStats(initialSection){
     // WYSIWYG: imprimeix el contingut visible del modal
     const modal=back.querySelector('.modal')||back.firstElementChild;
     const year=$('#stYear').value;const mode=$('#stMode').value;const monthSel=+$('#stMonth').value;
-    const title=mode==='month'?`Estadístiques ${MESOS[monthSel-1]} ${year}`:`Estadístiques ${year}`;
+    const _stW=(typeof currentLang!=='undefined'&&currentLang==='ca')?'Estadístiques':'Estadísticas'; const title=mode==='month'?`${_stW} ${MESOS[monthSel-1]} ${year}`:`${_stW} ${year}`;
     // Contar columnas para decidir orientación y font-size óptimos
     const anual = mode !== 'month';
     printVisibleElement(modal, {
@@ -8614,9 +8664,9 @@ function openStatsEmpresa2(){
       ${hasData ? `
         <div class="kpi">
           <div class="card"><div class="lbl">TOTAL REVISIONES</div><div class="val">${totalCount}</div></div>
-          <div class="card"><div class="lbl">TOTAL AÑO</div><div class="val">${fmt(totalImporte)} €</div></div>
-          <div class="card"><div class="lbl">MEDIA MENSUAL</div><div class="val">${fmt(avgMes)} €</div></div>
-          <div class="card"><div class="lbl">TICKET MEDIO</div><div class="val">${fmt(avgTicket)} €</div></div>
+          <div class="card"><div class="lbl">TOTAL AÑO</div><div class="val">${fmt(totalImporte)}</div></div>
+          <div class="card"><div class="lbl">MEDIA MENSUAL</div><div class="val">${fmt(avgMes)}</div></div>
+          <div class="card"><div class="lbl">TICKET MEDIO</div><div class="val">${fmt(avgTicket)}</div></div>
         </div>
         <h2>📅 Desglose por tipo × mes</h2>
         <table>
@@ -8631,10 +8681,10 @@ function openStatsEmpresa2(){
             <td class="nom">TOTAL ${year}</td>
             <td>${totalCount}</td>
             ${byMonthAll.map(m=>`<td>${m.count||'—'}</td>`).join('')}
-            <td class="imp">${fmt(totalImporte)} €</td>
+            <td class="imp">${fmt(totalImporte)}</td>
           </tr></tfoot>
         </table>
-        ${bestMonth.i>=0 ? `<h2>🏆 Mejor mes</h2><table><tr><td class="cell nom" style="width:40%"><b>${MESES[bestMonth.i]} ${year}</b></td><td class="cell num tot" style="width:20%">${bestMonth.count} revisiones</td><td class="cell num imp" style="width:40%">${fmt(bestMonth.importe)} €</td></tr></table>`:''}
+        ${bestMonth.i>=0 ? `<h2>🏆 Mejor mes</h2><table><tr><td class="cell nom" style="width:40%"><b>${MESES[bestMonth.i]} ${year}</b></td><td class="cell num tot" style="width:20%">${bestMonth.count} revisiones</td><td class="cell num imp" style="width:40%">${fmt(bestMonth.importe)}</td></tr></table>`:''}
       ` : `<div class="empty">Sin datos para ${year} en ${escapeHtml(c2name)}.</div>`}
       <div class="foot">MediCar Plus · Software comercial · v2.x · ${year}</div>
       </body></html>`;

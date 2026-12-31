@@ -140,3 +140,4 @@ Full-stack POS and management application for medical driver-license centers.
 - PDF Autoescuelas mensual ahora en vertical (anual sigue horizontal).
 - _pdfViaHtml2pdf: si el contenido excede <=30% de una página, se reduce para caber en una sola.
 - Causa reportada: PDF horizontal impreso con impresora en Vertical -> se ve diminuto; para informes horizontales elegir "Horizontal" al imprimir.
+- PDF: selector Vertical/Horizontal en cada descarga (recomienda Horizontal solo si hay columnas de meses). Motor: SVG con tamaño fijo, windowWidth real, docs largos por tramos (antes salían en blanco), quita ▸/Clic/columnas vacías, conserva puntos de color de leyenda, € duplicado E2 corregido. Harness: /app/tests/pdf_orient/run_pdfs.py (44 PDFs OK).
