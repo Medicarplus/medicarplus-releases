@@ -134,3 +134,9 @@ Full-stack POS and management application for medical driver-license centers.
   40) Precios por centro: _centerPriceProfile (últimos 120 días, por concepto·grupo, tasas) + _descuadrePistas reemplazan las pistas fijas (66,50/25/4…) del Cuadre y del prompt IA; el Asesor IA recibe los precios habituales del propio centro. Probado con 2 centros distintos y subida de precio. money 58/0.
   41) v2.5.1: Novedades 2.5.1 (funcionalidades). Antes de publicar, comprobar última release con: curl https://api.github.com/repos/Medicarplus/medicarplus-releases/releases?per_page=3 (v2.5.0 ya publicada el 18/12).
   42) v2.5.2: PDF fix — fila hueco con colspan real (colspan=99 creaba columnas fantasma y aplastaba tablas: Autoescuelas), cabecera de tabla repetida tras salto, selects/inputs del PDF toman el valor actual del original (salía 'Vista anual' en mensual), cabecera anual sin cortar palabras. Verificado: Autoescuelas mes/año, Tráfico mes.
+
+## 31/12/2026 · v2.5.3 (preparada, no publicada)
+- v2.5.2 YA publicada en GitHub (verificado).
+- PDF Autoescuelas mensual ahora en vertical (anual sigue horizontal).
+- _pdfViaHtml2pdf: si el contenido excede <=30% de una página, se reduce para caber en una sola.
+- Causa reportada: PDF horizontal impreso con impresora en Vertical -> se ve diminuto; para informes horizontales elegir "Horizontal" al imprimir.

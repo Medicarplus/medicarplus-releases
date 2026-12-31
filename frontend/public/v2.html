@@ -2226,7 +2226,7 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
   LOG('wrapper attached · size='+wrapper.scrollWidth+'x'+wrapper.scrollHeight);
   // 📐 Nada cortado: si alguna tabla es más ancha que el A4, se captura todo el ancho
   //   y el PDF lo reduce para que quepa entero en la página.
-  const CAP_W = Math.max(A4_W_PX, wrapper.scrollWidth);
+  let CAP_W = Math.max(A4_W_PX, wrapper.scrollWidth);
   if(CAP_W > A4_W_PX){ wrapper.style.width = CAP_W+'px'; wrapper.offsetHeight; LOG('wide content → capture width '+CAP_W); }
 
   let margin=isLandscape?[8,8,8,8]:[15,12,15,12];
@@ -2243,7 +2243,15 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
   // 📄 Dic 2026 · Saltos de página inteligentes: ningún bloque pequeño (tarjeta, tabla corta, gráfico,
   //   resumen) se parte entre dos páginas y ningún título se queda solo al final de una página.
   wrapper.style.minHeight='0';   // sin esto, un informe corto sale con una página en blanco al final
-  try{ _pdfSmartBreaks(wrapper, -1+Math.floor(CAP_W * ((isLandscape?210:297)-margin[0]-margin[2]) / ((isLandscape?297:210)-margin[1]-margin[3])), LOG); }catch(e){ LOG('smart breaks skipped: '+(e&&e.message)); }
+  const _pgH=()=>-1+Math.floor(CAP_W * ((isLandscape?210:297)-margin[0]-margin[2]) / ((isLandscape?297:210)-margin[1]-margin[3]));
+  // Si sobra poco (hasta un 30%), se reduce un poco para que quepa entero en UNA página
+  for(let i=0;i<4;i++){
+    const sh=wrapper.scrollHeight, ph=_pgH();
+    if(!(sh>ph && sh<=ph*1.3)) break;
+    CAP_W=Math.ceil(CAP_W*sh/ph)+4; wrapper.style.width=CAP_W+'px'; wrapper.offsetHeight;
+    LOG('fit one page → capture width '+CAP_W);
+  }
+  try{ _pdfSmartBreaks(wrapper, _pgH(), LOG); }catch(e){ LOG('smart breaks skipped: '+(e&&e.message)); }
 
   const options={
     margin: margin,
@@ -4141,10 +4149,10 @@ function openStats(initialSection){
     const anual = mode !== 'month';
     printVisibleElement(modal, {
       title,
-      landscape:true,
-      margins:'6mm',
+      landscape:anual,
+      margins:anual?'6mm':'10mm',
       extraCss:`
-        @page { size: A4 landscape; margin: 6mm }
+        @page { size: A4 ${anual?'landscape':'portrait'}; margin: ${anual?'6mm':'10mm'} }
         button, select, input, [data-no], #stSectionSwitch, .icon-btn, [data-del], #stFooterHint, #stImport, #stAdd, #stClearAll, #stDeleteMonth, #stDedup, #stUndo, #stChart, #stDedupBanner { display:none !important }
         body{ background:#fff !important; color:#000 !important; font-family:Arial,sans-serif !important }
         .modal, .modal *{ background:#fff !important; color:#000 !important; box-shadow:none !important }
@@ -17978,7 +17986,7 @@ try{setInterval(function(){try{window.updateTrialBadge()}catch(e){}}, 60000)}cat
 // Mostra la versió del programa a la cantonada superior dreta (des d'Electron via preload)
 (function initVersion(){
   try{
-    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.5.2';
+    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.5.3';
     var isElectron = !!(window.appInfo && window.appInfo.isDesktop);
     var HTML_BUILD = '11.12'; // fecha de publicación de este v2.html (dd.mm) para diagnóstico
     var el = document.getElementById('appVersion');
@@ -17996,6 +18004,9 @@ const LAST_SEEN_VERSION_KEY = 'caja.last_seen_version';
 // IMPORTANT: L'ordre importa. La primera entrada ha de ser la MÉS RECENT.
 // Cada versió té: { version, date (dd/mm/aaaa), highlights (array de strings HTML curts) }
 const CHANGELOG = [
+  { version:'2.5.3', date:'31/12/2026', highlights:[
+    '🖨️ <b>PDF que caben en una hoja</b>: si al informe le sobra poco, se ajusta solo para salir entero en una página. Autoescuelas del mes sale en vertical, a tamaño de lectura normal.',
+  ]},
   { version:'2.5.2', date:'31/12/2026', highlights:[
     '🖨️ <b>PDF de Estadísticas</b>: Autoescuelas (mes y año) y Tráfico salen igual que en pantalla, con las columnas a su ancho y la cabecera repetida en cada página.',
   ]},
