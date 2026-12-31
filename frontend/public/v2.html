@@ -2123,7 +2123,15 @@ function _pdfSmartBreaks(root, pageH, LOG){
   const isHead=el=>/^H[1-5]$/.test(el.tagName)||el.hasAttribute('data-pdf-heading');
   const spacer=(el,px)=>{
     let sp;
-    if(el.tagName==='TR'){ sp=document.createElement('tr'); sp.innerHTML='<td colspan="99" style="height:'+px+'px;padding:0;border:0;background:transparent"></td>'; }
+    if(el.tagName==='TR'){
+      // colspan = nº real de columnas de la fila (un colspan mayor crea columnas fantasma y aplasta la tabla)
+      const cols=Math.max(1,[...el.cells].reduce((t,c)=>t+(c.colSpan||1),0));
+      sp=document.createElement('tr'); sp.innerHTML='<td colspan="'+cols+'" style="height:'+px+'px !important;padding:0 !important;border:0 !important;background:transparent !important"></td>';
+      sp.setAttribute('data-pdf-spacer','1'); el.parentNode.insertBefore(sp, el);
+      // En la página nueva se repite la cabecera de la tabla (para saber qué es cada columna)
+      const tb=el.closest('tbody'), tbl=el.closest('table'), th=tbl&&tbl.tHead;
+      if(tb && th && th.rows.length){ [...th.rows].forEach(r=>{ const c=r.cloneNode(true); c.setAttribute('data-pdf-spacer','1'); [...c.cells].forEach(td=>{ td.style.background='#eee'; td.style.fontWeight='700'; }); el.parentNode.insertBefore(c, el); }); }
+      return; }
     else if(el.tagName==='LI'){ sp=document.createElement('li'); sp.style.cssText='list-style:none;height:'+px+'px;margin:0;padding:0;border:0'; }
     else { sp=document.createElement('div'); sp.style.cssText='height:'+px+'px;margin:0;padding:0;border:0;display:block'; }
     sp.setAttribute('data-pdf-spacer','1'); el.parentNode.insertBefore(sp,el);
@@ -2339,8 +2347,11 @@ function printVisibleElement(el, opts={}){
     const clone=el.cloneNode(true);
 
     // 2) Converteix inputs/textareas/selects a text estàtic (mai no s'imprimeixen bé)
-    clone.querySelectorAll('input, textarea').forEach(inp=>{
+    // Los valores actuales están en el ORIGINAL (cloneNode no copia lo que se ha elegido/escrito después)
+    const _origInp=[...el.querySelectorAll('input, textarea')], _origSel=[...el.querySelectorAll('select')];
+    clone.querySelectorAll('input, textarea').forEach((inp,ix)=>{
       const span=document.createElement('span');
+      const _o=_origInp[ix]; if(_o && _o.value!=null) inp.value=_o.value;
       const val=(inp.value!=null&&inp.value!=='')?inp.value:(inp.placeholder&&inp.type!=='password'?inp.placeholder:'');
       span.textContent=val;
       // Copia estil bàsic
@@ -2348,9 +2359,10 @@ function printVisibleElement(el, opts={}){
       span.style.cssText=`display:inline-block;text-align:${cs.textAlign||'left'};font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight};color:#000;padding:${cs.padding};background:${cs.backgroundColor==='rgba(0, 0, 0, 0)'?'transparent':cs.backgroundColor};border:none;min-width:${cs.width}`;
       inp.parentNode.replaceChild(span, inp);
     });
-    clone.querySelectorAll('select').forEach(sel=>{
+    clone.querySelectorAll('select').forEach((sel,ix)=>{
       const span=document.createElement('span');
-      const opt=sel.options[sel.selectedIndex];
+      const _o=_origSel[ix]; const opt=(_o&&_o.options[_o.selectedIndex])||sel.options[sel.selectedIndex];
+      if(_o && getComputedStyle(_o).display==='none'){ sel.parentNode.removeChild(sel); return; }
       span.textContent=opt?opt.textContent:'';
       inp=null;
       sel.parentNode.replaceChild(span, sel);
@@ -4149,6 +4161,7 @@ function openStats(initialSection){
         h1+*, h2+*, h3+*, h4+*{page-break-before:avoid !important;break-before:avoid !important}
         thead+tbody tr:first-child{page-break-before:avoid !important}
         .st-cell{ text-align:center !important }
+        thead th{ letter-spacing:0 !important; white-space:nowrap }
         /* Columna nombre autoescuela más ancha, resto compacto */
         table th:first-child, table td:first-child{ width:${anual?'18%':'40%'} !important; text-align:left !important }
         table th:not(:first-child), table td:not(:first-child){ width:auto !important; text-align:center !important }
@@ -17965,7 +17978,7 @@ try{setInterval(function(){try{window.updateTrialBadge()}catch(e){}}, 60000)}cat
 // Mostra la versió del programa a la cantonada superior dreta (des d'Electron via preload)
 (function initVersion(){
   try{
-    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.5.1';
+    var v = (window.appInfo && window.appInfo.version) ? window.appInfo.version : '2.5.2';
     var isElectron = !!(window.appInfo && window.appInfo.isDesktop);
     var HTML_BUILD = '11.12'; // fecha de publicación de este v2.html (dd.mm) para diagnóstico
     var el = document.getElementById('appVersion');
@@ -17983,6 +17996,9 @@ const LAST_SEEN_VERSION_KEY = 'caja.last_seen_version';
 // IMPORTANT: L'ordre importa. La primera entrada ha de ser la MÉS RECENT.
 // Cada versió té: { version, date (dd/mm/aaaa), highlights (array de strings HTML curts) }
 const CHANGELOG = [
+  { version:'2.5.2', date:'31/12/2026', highlights:[
+    '🖨️ <b>PDF de Estadísticas</b>: Autoescuelas (mes y año) y Tráfico salen igual que en pantalla, con las columnas a su ancho y la cabecera repetida en cada página.',
+  ]},
   { version:'2.5.1', date:'21/12/2026', highlights:[
     '📥 <b>Auto GIC</b>: el programa coge solo el último archivo del día y añade las revisiones nuevas. Si en el archivo de HOY cambia un precio o la forma de pago, te pregunta (Aceptar · Ver · Rechazar) y te señala dónde.',
     '🔎 <b>Buscar ahora</b>: busca el archivo del día que tienes abierto y completa lo que falte sin duplicar. Los precios de días anteriores no se tocan nunca desde el archivo.',
