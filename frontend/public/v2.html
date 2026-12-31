@@ -2054,6 +2054,27 @@ function toast(msg,ms=2200){const t=document.createElement('div');t.className='t
 //   1r intent: html2pdf.js (client-side, WYSIWYG, sense servidor)
 //   2n intent (si 1r falla o triga >20s): iframe.print() (navegador nadiu)
 //   Loguem tots els passos a consola perquè el debug sigui immediat.
+function _pdfAskOrientation(html){
+  let cols=0;
+  try{ new DOMParser().parseFromString(html,'text/html').querySelectorAll('tr').forEach(r=>{ cols=Math.max(cols,[...r.cells].reduce((t,c)=>t+(c.colSpan||1),0)); }); }catch(e){}
+  const rec = cols>=9;
+  const isCA=(typeof currentLang!=='undefined' && currentLang==='ca');
+  return new Promise(res=>{
+    const bk=document.createElement('div'); bk.setAttribute('data-testid','pdf-orient-modal');
+    bk.style.cssText='position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
+    const btn=(id,land,icon,txt)=>`<button data-testid="pdf-orient-${id}" data-l="${land}" style="flex:1;cursor:pointer;padding:14px 10px;border-radius:10px;font-size:15px;font-weight:700;border:2px solid ${rec===land?'#3ddc97':'#555'};background:${rec===land?'#3ddc97':'#2a2f36'};color:${rec===land?'#000':'#fff'}"><div style="font-size:26px">${icon}</div>${txt}${rec===land?`<div style="font-size:11px;font-weight:400">${isCA?'recomanat':'recomendado'}</div>`:''}</button>`;
+    bk.innerHTML=`<div style="background:#1b1f24;color:#fff;padding:20px;border-radius:14px;width:340px;max-width:92vw;font-family:'Segoe UI',Arial,sans-serif">
+      <div style="font-size:16px;font-weight:700;margin-bottom:4px">📄 ${isCA?'Com el vols imprimir?':'¿Cómo lo vas a imprimir?'}</div>
+      <div style="font-size:12px;opacity:.75;margin-bottom:14px">${isCA?'Tria la mateixa orientació a la impressora.':'Elige la misma orientación en la impresora.'}</div>
+      <div style="display:flex;gap:10px">${btn('vertical',false,'▯',isCA?'Vertical':'Vertical')}${btn('horizontal',true,'▭','Horizontal')}</div>
+      <button data-testid="pdf-orient-cancel" data-l="x" style="margin-top:12px;width:100%;cursor:pointer;background:none;border:0;color:#aaa;font-size:13px">${isCA?'Cancel·lar':'Cancelar'}</button></div>`;
+    const done=v=>{ bk.remove(); document.removeEventListener('keydown',kd,true); res(v); };
+    const kd=e=>{ if(e.key==='Escape'){e.stopPropagation();done(null);} if(e.key==='Enter'){e.preventDefault();done(rec);} };
+    bk.addEventListener('click',e=>{ const b=e.target.closest('[data-l]'); if(b) done(b.dataset.l==='x'?null:b.dataset.l==='true'); else if(e.target===bk) done(null); });
+    document.addEventListener('keydown',kd,true);
+    document.body.appendChild(bk);
+  });
+}
 async function printHtml(html, opts){
   opts = opts || {};
   const LOG = (msg, extra) => { try{ console.log('[printHtml]', msg, extra||''); }catch(e){} };
@@ -2061,7 +2082,11 @@ async function printHtml(html, opts){
   try{
     if(!html || typeof html!=='string'){toast('❌ No hi ha res per descarregar');return}
     // Si el documento pide A4 horizontal en su @page, el PDF se genera en horizontal
-    if(opts.landscape == null && /@page\s*\{[^}]*size\s*:\s*A4\s+landscape/i.test(html)) opts = Object.assign({}, opts, {landscape:true});
+    // Dic 2026 · Se pregunta Vertical / Horizontal. De serie Vertical; solo las tablas muy anchas (anuales) proponen Horizontal.
+    const _land = await _pdfAskOrientation(html);
+    if(_land===null) return;
+    opts = Object.assign({}, opts, {landscape:_land});
+    html = html.replace(/(size\s*:\s*A4)\s+(landscape|portrait)/gi, '$1 '+(_land?'landscape':'portrait'));
     LOG('start · length='+html.length+' landscape='+!!opts.landscape);
 
     // 1) Nom del fitxer
@@ -2243,6 +2268,15 @@ async function _pdfViaHtml2pdf(html, filename, opts, LOG){
   // 📄 Dic 2026 · Saltos de página inteligentes: ningún bloque pequeño (tarjeta, tabla corta, gráfico,
   //   resumen) se parte entre dos páginas y ningún título se queda solo al final de una página.
   wrapper.style.minHeight='0';   // sin esto, un informe corto sale con una página en blanco al final
+  // Celdas que no caben en su columna (p.ej. 12 meses): primero se deja partir el texto por espacios;
+  //   si una palabra sigue sin caber, se amplía la captura (= se reduce todo un poco) hasta que quepa
+  const _over=()=>[...wrapper.querySelectorAll('th,td')].filter(c=>c.scrollWidth>c.clientWidth+1);
+  _over().forEach(c=>{ if(/\s/.test(c.textContent.trim())) c.style.setProperty('white-space','normal','important'); });
+  for(let i=0;i<10 && CAP_W<A4_W_PX*2.2;i++){
+    wrapper.offsetHeight; if(!_over().length) break;
+    CAP_W=Math.ceil(CAP_W*1.08); wrapper.style.width=CAP_W+'px';
+    LOG('cells overflow → capture width '+CAP_W);
+  }
   const _pgH=()=>-1+Math.floor(CAP_W * ((isLandscape?210:297)-margin[0]-margin[2]) / ((isLandscape?297:210)-margin[1]-margin[3]));
   // Si sobra poco (hasta un 30%), se reduce un poco para que quepa entero en UNA página
   for(let i=0;i<4;i++){
@@ -18005,7 +18039,7 @@ const LAST_SEEN_VERSION_KEY = 'caja.last_seen_version';
 // Cada versió té: { version, date (dd/mm/aaaa), highlights (array de strings HTML curts) }
 const CHANGELOG = [
   { version:'2.5.3', date:'31/12/2026', highlights:[
-    '🖨️ <b>PDF que caben en una hoja</b>: si al informe le sobra poco, se ajusta solo para salir entero en una página. Autoescuelas del mes sale en vertical, a tamaño de lectura normal.',
+    '🖨️ <b>PDF que caben en una hoja</b>: si al informe le sobra poco, se ajusta solo para salir entero en una página. Al descargar un PDF eliges Vertical u Horizontal (de serie Vertical; las anuales proponen Horizontal). Se adapta a la que elijas, sin cortar nada: lo ancho se reduce para que quepa entero.',
   ]},
   { version:'2.5.2', date:'31/12/2026', highlights:[
     '🖨️ <b>PDF de Estadísticas</b>: Autoescuelas (mes y año) y Tráfico salen igual que en pantalla, con las columnas a su ancho y la cabecera repetida en cada página.',
